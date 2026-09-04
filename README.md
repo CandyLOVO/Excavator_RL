@@ -1,5 +1,34 @@
 # Template for Isaac Lab Projects
 
+## ICRA paper experiments
+
+The three paper methods share the robot, terrain generator, reset distribution,
+261-dimensional observation, PPO architecture/hyperparameters, 130 s episode
+length and training budget. Train them through one command shape:
+
+```bash
+python scripts/rsl_rl/train.py --method chassis_only --seed 0 --headless
+python scripts/rsl_rl/train.py --method ungated_joint --seed 0 --headless
+python scripts/rsl_rl/train.py --method sage --seed 0 --headless
+```
+
+Runs are stored below `logs/rsl_rl/icra_<method>/`. Each run contains periodic
+checkpoints plus `params/env.yaml`, `params/agent.yaml`,
+`params/run_manifest.json`, and (for a dirty worktree) `params/code.patch`.
+
+Evaluate any checkpoint with the same method selector:
+
+```bash
+python scripts/rsl_rl/evaluate.py \
+  --method sage \
+  --checkpoint logs/rsl_rl/icra_sage/<run>/model_1500.pt \
+  --episodes 100 --seed 100 --headless
+```
+
+The resulting JSON records success, return, episode length, and the true
+struggling signal `g_` for every episode. `g_` remains measured for the ungated
+ablation even though that method uses `reward_gate = 1`.
+
 ## Overview
 
 This project/repository serves as a template for building projects or extensions based on Isaac Lab.

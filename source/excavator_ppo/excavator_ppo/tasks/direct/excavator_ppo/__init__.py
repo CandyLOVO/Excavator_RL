@@ -12,12 +12,19 @@ from . import agents
 ##
 
 
-gym.register(
-    id="Template-Excavator-Ppo-Direct-v0",
-    entry_point=f"{__name__}.excavator_ppo_env:ExcavatorPpoEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{__name__}.excavator_ppo_env_cfg:ExcavatorPpoEnvCfg",
-        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
-    },
-)
+_TASK_CONFIGS = {
+    "chassis_only": "ChassisOnlyEnvCfg",
+    "ungated_joint": "UngatedJointEnvCfg",
+    "sage": "SageEnvCfg",
+}
+
+for task_id, cfg_name in _TASK_CONFIGS.items():
+    gym.register(
+        id=task_id,
+        entry_point=f"{__name__}.excavator_ppo_env:ExcavatorPpoEnv",
+        disable_env_checker=True,
+        kwargs={
+            "env_cfg_entry_point": f"{__name__}.excavator_ppo_env_cfg:{cfg_name}",
+            "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+        },
+    )

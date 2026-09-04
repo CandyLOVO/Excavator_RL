@@ -39,8 +39,9 @@ class ExcavatorPpoEnv(DirectRLEnv):
 
         self.dt = self.cfg.sim.dt * self.cfg.decimation #动作更新频率 = 模拟时间步长 * decimation
 
-        # 动作缓冲区（观测中包含当前动作）
-        self.actions = torch.zeros(self.num_envs, self.cfg.action_space, device=self.device)
+        # 观测中的动作历史固定为 6 维。chassis_only 的 2 维策略动作会在
+        # _pre_physics_step 中扩展为 [left, right, 0, 0, 0, 0]。
+        self.actions = torch.zeros(self.num_envs, 6, device=self.device)
         self.last_actions = torch.zeros_like(self.actions)
         self.heading_error = torch.zeros(self.num_envs, device=self.device) #储存heading误差供观测和奖励使用
         self.base_link_lin_vel_b = torch.zeros(self.num_envs, 3, device=self.device)  # 底盘 link origin 线速度（体坐标系）
@@ -48,6 +49,9 @@ class ExcavatorPpoEnv(DirectRLEnv):
         self.velocity_deficit = torch.zeros(self.num_envs, device=self.device)  # 速度缺额（衡量受困程度）
         self.stuck_counter = torch.zeros(self.num_envs, device=self.device)  # 持续受困计数器（防止出生瞬间误触发）
         self.struggling_intensity = torch.zeros(self.num_envs, device=self.device)  # 连续受困强度（供奖励/调试）
+        self.g_ = torch.zeros(self.num_envs, device=self.device)  # 真实门控量，所有方法均保留用于论文评测
+        self.last_terminal_g = torch.zeros(self.num_envs, device=self.device)
+        self.reward_gate = torch.zeros(self.num_envs, device=self.device)
         self.last_body_forward_vel = torch.zeros(self.num_envs, device=self.device)  # 上一步前进速度（用于支撑加速度奖励）
 
         # 命令缩放向量（用于观测归一化）
@@ -198,11 +202,22 @@ class ExcavatorPpoEnv(DirectRLEnv):
 
     #更新动作，得到动作张量的副本
     def _pre_physics_step(self, actions: torch.Tensor) -> None:
-        # 保存动作用于观测
-        self.last_actions[:] = self.actions[:]
-        self.actions[:] = actions[:]
+        if actions.shape[-1] != self.cfg.policy_action_dim:
+            raise ValueError(
+                f"{self.cfg.method} expects {self.cfg.policy_action_dim} policy actions, got {actions.shape[-1]}."
+            )
 
-        vel_actions = actions[:, :2].clone() * self.cfg.action_scale
+        if self.cfg.policy_action_dim == 2:
+            full_actions = torch.zeros((self.num_envs, 6), device=self.device, dtype=actions.dtype)
+            full_actions[:, :2] = actions
+        else:
+            full_actions = actions
+
+        # 保存固定 6 维动作用于观测与动作平滑奖励
+        self.last_actions[:] = self.actions[:]
+        self.actions[:] = full_actions[:]
+
+        vel_actions = full_actions[:, :2].clone() * self.cfg.action_scale
         left_wheel_vel = vel_actions[:, 0]   # 左侧履带速度
         right_wheel_vel = vel_actions[:, 1]  # 右侧履带速度
 
@@ -210,7 +225,7 @@ class ExcavatorPpoEnv(DirectRLEnv):
         self.vel_actions[:, 0:3] = left_wheel_vel.unsqueeze(1)
         self.vel_actions[:, 3:6] = right_wheel_vel.unsqueeze(1)
 
-        arm_actions = actions[:, 2:5].clone()  # 提取机械臂动作
+        arm_actions = full_actions[:, 2:5].clone()  # 提取机械臂动作
         arm_dof_idx = self._body_dof_idx[1:]  # 跳过body_yaw_joint，只控制boom, forearm, bucket
         current_arm_pos = self.pos_actions[:, 1:] #基于当前目标位置进行累加，而不是实际位置
         arm_pos_delta = arm_actions * self.dt * self.cfg.position_action_scale
@@ -221,7 +236,7 @@ class ExcavatorPpoEnv(DirectRLEnv):
             self.dof_pos_upper_limits[arm_dof_idx]
         )
 
-        body_actions = actions[:, 5].clone()  # 提取车体偏航动作
+        body_actions = full_actions[:, 5].clone()  # 提取车体偏航动作
         body_dof_idx = self._body_dof_idx[0]  # 仅body_yaw_joint索引
         current_body_pos = self.pos_actions[:, 0] #基于当前目标偏航位置进行累加
         body_pos_delta = body_actions * self.dt * self.cfg.body_yaw_scale
@@ -236,6 +251,10 @@ class ExcavatorPpoEnv(DirectRLEnv):
         self.pos_actions = self.robot.data.default_joint_pos[:, self._body_dof_idx].clone() # 重置为默认位置
         self.pos_actions[:, 1:] = new_arm_pos
         self.pos_actions[:, 0] = new_body_pos
+
+        # chassis_only 始终把工作装置和上车回转保持在机器人默认目标。
+        if not self.cfg.control_upper:
+            self.pos_actions[:] = self.robot.data.default_joint_pos[:, self._body_dof_idx]
 
         self._visualize_markers()
 
@@ -322,6 +341,8 @@ class ExcavatorPpoEnv(DirectRLEnv):
         # 整体观测NaN/Inf保护，防止物理引擎异常污染网络权重
         obs = torch.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0)
         obs = torch.clamp(obs, -100.0, 100.0)
+        if obs.shape[1] != cfg.observation_space:
+            raise RuntimeError(f"Expected {cfg.observation_space} observations, constructed {obs.shape[1]}.")
 
         return {"policy": obs}
 
@@ -451,6 +472,21 @@ class ExcavatorPpoEnv(DirectRLEnv):
             wheel_vel_abs,
         )
         self.struggling_intensity = struggling_intensity
+        self.g_ = struggling_intensity
+        if cfg.reward_gate_mode == "struggling":
+            reward_gate = struggling_intensity
+        elif cfg.reward_gate_mode == "constant":
+            reward_gate = torch.ones_like(struggling_intensity)
+        else:
+            raise ValueError(f"Unknown reward_gate_mode: {cfg.reward_gate_mode}")
+        self.reward_gate = reward_gate
+
+        # Keep the true g_ visible in both training and evaluation logs even
+        # when ungated_joint uses reward_gate=1.
+        if "log" not in self.extras:
+            self.extras["log"] = {}
+        self.extras["log"]["Metrics/g_mean"] = self.g_.mean()
+        self.extras["log"]["Metrics/reward_gate_mean"] = self.reward_gate.mean()
 
         # 获取铲斗触地强度
         bucket_contact_z = self._bucket_contact.data.net_forces_w[:, 0, 2].clamp(min=0.0)
@@ -459,10 +495,10 @@ class ExcavatorPpoEnv(DirectRLEnv):
         # 拖地惩罚 (-, 0]：顺畅行驶或是大差角转弯（尚未对准目标）时，严禁机械臂拖地。
         # 只有在底盘大体朝向目标，且由于遇到障碍物而导致受困时，才豁免拖地惩罚。
         heading_alignment_early = torch.clamp(torch.cos(self.heading_error), min=0.0)
-        # 为防止受困初期 struggling_intensity 尚未满导致误伤触地动作（引发“悬空不敢放臂”现象）
+        # 为防止受困初期 reward_gate 尚未满导致误伤触地动作（引发“悬空不敢放臂”现象）
         # 这里检测到指令要求前进且速度由于障碍被严重受阻，立刻给予触地惩罚豁免特权！
         is_blocked = ((cmd_forward_vel > 0.3) & (actual_forward_vel < 0.2)).float()
-        effective_struggle = torch.clamp(struggling_intensity + is_blocked, min=0.0, max=1.0)
+        effective_struggle = torch.clamp(reward_gate + is_blocked, min=0.0, max=1.0)
         drag_penalty = -contact_strength * (1.0 - heading_alignment_early * effective_struggle)
 
         # 上装能耗与拨浪鼓惩罚：
@@ -478,7 +514,7 @@ class ExcavatorPpoEnv(DirectRLEnv):
         # 获取当前底盘相对于上装的相对偏航角（保证平时机械臂尽量指向底盘正前方，随时准备越障）
         base_to_upper_yaw_error = torch.abs(self.robot.data.joint_pos[:, self._body_dof_idx[0]] - self.default_joint_pos[:, self._body_dof_idx[0]])
         # 尽量引导它把机械臂收回并且指着正前方，受困时稍微宽容以允许战术性走位
-        upper_alignment_reward = (1.0 - 0.5 * struggling_intensity) * torch.exp(-base_to_upper_yaw_error / 0.5)
+        upper_alignment_reward = (1.0 - 0.5 * reward_gate) * torch.exp(-base_to_upper_yaw_error / 0.5)
         
         # 【新增】严惩车体与底盘的偏角，强迫其必须整体正向面对目标，杜绝侧向顶起底盘或向后划船。允许约20度(0.35rad)容差
         cab_misalignment_penalty = -torch.square(torch.clamp(base_to_upper_yaw_error - 0.35, min=0.0))
@@ -527,14 +563,14 @@ class ExcavatorPpoEnv(DirectRLEnv):
         # 它依然能自发明白“按住不动是耗能且徒劳的”，从而主动抬臂重试，实现多次支撑。
         combined_movement = effective_forward + 1.5 * lift_vel
         support_val = torch.clamp(combined_movement * 5.0, min=0.0, max=1.0)
-        support_reward = struggling_intensity * contact_strength * heading_alignment * cab_alignment_factor * support_val
+        support_reward = reward_gate * contact_strength * heading_alignment * cab_alignment_factor * support_val
 
         # (2) 动态反作用力激赏：不仅把铲斗按地上了，还借反作用力把底盘往上撑起了（有向上Z速度或产生较大的支撑位移），给予高分。
         # 这里关注支撑带来的实际底盘 Z 轴抬升效果。迫使它必须动态施力，而不是静态发呆。
-        support_lift_reward = struggling_intensity * contact_strength * lift_vel * heading_alignment * cab_alignment_factor
+        support_lift_reward = reward_gate * contact_strength * lift_vel * heading_alignment * cab_alignment_factor
         
         # (3) 越障突围推进：在受困且下压支撑状态下，成功向前掘进挤出位移。这鼓励机械臂作为“腿”来爬行。
-        support_forward_reward = struggling_intensity * contact_strength * effective_forward * heading_alignment * cab_alignment_factor
+        support_forward_reward = reward_gate * contact_strength * effective_forward * heading_alignment * cab_alignment_factor
 
         # 【新增】支撑抬升时的打转惩罚
         # 当底盘被抬起时（support_lift_reward较大），严惩车体yaw轴旋转，迫使其保持稳定对齐目标
@@ -593,6 +629,7 @@ class ExcavatorPpoEnv(DirectRLEnv):
         
         # 到达终点区域一半（成功跨越所有障碍）检测
         reached_goal = robot_pos[:, 1] >= self.goal_y
+        self.reached_goal = reached_goal
 
         terminated = flipped | too_far_back | too_far_side | fallen_into_void | reached_goal
         truncated = time_out.to(torch.bool)
@@ -602,6 +639,10 @@ class ExcavatorPpoEnv(DirectRLEnv):
     def _reset_idx(self, env_ids: Sequence[int] | None): #env_ids表示要重置的环境索引
         if env_ids is None:
             env_ids = self.robot._ALL_INDICES
+
+        # DirectRLEnv resets before returning from step(). Preserve the true
+        # terminal g_ so evaluation can include the final transition.
+        self.last_terminal_g[env_ids] = self.g_[env_ids]
 
         # 重置关节内部状态（清除残留外力/力矩/速度缓冲，必须在写入新状态之前调用）
         self.robot.reset(env_ids)
@@ -648,6 +689,8 @@ class ExcavatorPpoEnv(DirectRLEnv):
         self.root_link_vel_w[env_ids] = 0.0
         self.stuck_counter[env_ids] = 0.0  # 重置受困计数器
         self.struggling_intensity[env_ids] = 0.0
+        self.g_[env_ids] = 0.0
+        self.reward_gate[env_ids] = 0.0
         self.last_body_forward_vel[env_ids] = 0.0  # 重置前进速度缓存
 
         # 根据已知的 random_yaw 立即更新航向角速度指令，避免观测中残留上一 episode 结束时的旧 commands[:,2]

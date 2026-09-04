@@ -14,6 +14,9 @@ from isaaclab.app import AppLauncher
 
 # local imports
 import cli_args  # isort: skip
+from paper_tasks import PAPER_TASKS, resolve_task  # isort: skip
+
+BASELINE_COMMIT = "1f392a84683ddb2b626a3924aad6cc67afb66d7a"
 
 # add argparse arguments
 parser = argparse.ArgumentParser(description="Train an RL agent with RSL-RL.")
@@ -22,6 +25,7 @@ parser.add_argument("--video_length", type=int, default=200, help="Length of the
 parser.add_argument("--video_interval", type=int, default=2000, help="Interval between video recordings (in steps).")
 parser.add_argument("--num_envs", type=int, default=None, help="Number of environments to simulate.")
 parser.add_argument("--task", type=str, default=None, help="Name of the task.")
+parser.add_argument("--method", choices=tuple(PAPER_TASKS), default=None, help="ICRA paper method.")
 parser.add_argument(
     "--agent", type=str, default="rsl_rl_cfg_entry_point", help="Name of the RL agent configuration entry point."
 )
@@ -39,6 +43,7 @@ cli_args.add_rsl_rl_args(parser)
 # append AppLauncher cli args
 AppLauncher.add_app_launcher_args(parser)
 args_cli, hydra_args = parser.parse_known_args()
+resolve_task(parser, args_cli)
 
 # always enable cameras to record video
 if args_cli.video:
@@ -76,8 +81,11 @@ if version.parse(installed_version) < version.parse(RSL_RL_VERSION):
 """Rest everything follows."""
 
 import gymnasium as gym
+import json
 import logging
 import os
+import shutil
+import subprocess
 import torch
 from datetime import datetime
 
@@ -119,6 +127,11 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     agent_cfg.max_iterations = (
         args_cli.max_iterations if args_cli.max_iterations is not None else agent_cfg.max_iterations
     )
+    method = getattr(env_cfg, "method", args_cli.method or args_cli.task)
+    if args_cli.method is not None and method != args_cli.method:
+        raise ValueError(f"Task configuration method {method!r} does not match --method {args_cli.method!r}.")
+    # Separate paper methods while retaining the exact same PPO configuration.
+    agent_cfg.experiment_name = f"icra_{method}"
 
     # set the environment seed
     # note: certain randomizations occur in the environment initialization so we set the seed here
@@ -208,6 +221,68 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     # dump the configuration into log-directory
     dump_yaml(os.path.join(log_dir, "params", "env.yaml"), env_cfg)
     dump_yaml(os.path.join(log_dir, "params", "agent.yaml"), agent_cfg)
+
+    # Reproducibility manifest: the runner itself writes periodic checkpoints;
+    # this records exactly which method/configuration/code produced them.
+    def git_output(*git_args):
+        result = subprocess.run(
+            ["git", *git_args], cwd=os.path.dirname(os.path.abspath(__file__)),
+            check=False, capture_output=True, text=True,
+        )
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    commit = git_output("rev-parse", "HEAD")
+    status = git_output(
+        "status", "--porcelain", "--",
+        "README.md", "scripts/list_envs.py", "scripts/rsl_rl", "source/excavator_ppo", "tests",
+    )
+    metadata = {
+        "method": method,
+        "task": args_cli.task,
+        "seed": agent_cfg.seed,
+        "num_envs": env_cfg.scene.num_envs,
+        "max_iterations": agent_cfg.max_iterations,
+        "checkpoint_interval": agent_cfg.save_interval,
+        "observation_dim": env_cfg.observation_space,
+        "policy_action_dim": env_cfg.policy_action_dim,
+        "action_history_dim": 6,
+        "episode_length_s": env_cfg.episode_length_s,
+        "reward_gate_mode": env_cfg.reward_gate_mode,
+        "baseline_commit": BASELINE_COMMIT,
+        "git_commit": commit,
+        "git_branch": git_output("branch", "--show-current"),
+        "git_dirty": bool(status),
+        "git_status": status.splitlines() if status else [],
+        "env_config": "params/env.yaml",
+        "ppo_config": "params/agent.yaml",
+    }
+    os.makedirs(os.path.join(log_dir, "params"), exist_ok=True)
+    with open(os.path.join(log_dir, "params", "run_manifest.json"), "w", encoding="utf-8") as file:
+        json.dump(metadata, file, indent=2, ensure_ascii=False)
+        file.write("\n")
+    if status:
+        patch = git_output("diff", "--binary")
+        with open(os.path.join(log_dir, "params", "code.patch"), "w", encoding="utf-8") as file:
+            file.write((patch or "") + "\n")
+    snapshot_dir = os.path.join(log_dir, "params", "source_snapshot")
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    snapshot_files = [
+        "README.md",
+        "scripts/rsl_rl/cli_args.py",
+        "scripts/rsl_rl/paper_tasks.py",
+        "scripts/rsl_rl/train.py",
+        "scripts/rsl_rl/evaluate.py",
+        "source/excavator_ppo/excavator_ppo/robots/excavator.py",
+        "source/excavator_ppo/excavator_ppo/tasks/direct/excavator_ppo/__init__.py",
+        "source/excavator_ppo/excavator_ppo/tasks/direct/excavator_ppo/excavator_ppo_env.py",
+        "source/excavator_ppo/excavator_ppo/tasks/direct/excavator_ppo/excavator_ppo_env_cfg.py",
+        "source/excavator_ppo/excavator_ppo/tasks/direct/excavator_ppo/agents/rsl_rl_ppo_cfg.py",
+    ]
+    for relative_path in snapshot_files:
+        source_path = os.path.join(repo_root, relative_path)
+        target_path = os.path.join(snapshot_dir, relative_path)
+        os.makedirs(os.path.dirname(target_path), exist_ok=True)
+        shutil.copy2(source_path, target_path)
 
     # run training
     runner.learn(num_learning_iterations=agent_cfg.max_iterations, init_at_random_ep_len=True)

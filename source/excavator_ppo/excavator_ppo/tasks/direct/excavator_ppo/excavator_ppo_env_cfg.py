@@ -24,6 +24,13 @@ class ExcavatorPpoEnvCfg(DirectRLEnvCfg):
     observation_space = 261  # 253 + 8 (机械臂力矩3 + 铲斗接触力1 + 速度缺额1 + 铲斗相对坐标3)
     state_space = 0
 
+    # Paper ablation settings. All variants inherit every physical, terrain,
+    # observation and training setting from this common configuration.
+    method = "sage"
+    policy_action_dim = 6
+    control_upper = True
+    reward_gate_mode = "struggling"
+
     # simulation
     sim: SimulationCfg = SimulationCfg(
         dt=1 / 120,
@@ -176,3 +183,30 @@ class ExcavatorPpoEnvCfg(DirectRLEnvCfg):
     arm_torque_scale = 0.00001 # 机械臂力矩缩放：typical stiffness ~500k → torque ~10k-50k → 归一化到 ~0.1-0.5
     contact_force_scale = 0.00002 # 铲斗接触力缩放
     bucket_rel_pos_scale = 0.2     # 铲斗末端相对底盘坐标缩放：典型 5m -> 1.0
+
+
+@configclass
+class ChassisOnlyEnvCfg(ExcavatorPpoEnvCfg):
+    """Two-action chassis baseline with a six-dimensional action history."""
+
+    method = "chassis_only"
+    action_space = 2
+    policy_action_dim = 2
+    control_upper = False
+    reward_gate_mode = "struggling"
+
+
+@configclass
+class UngatedJointEnvCfg(ExcavatorPpoEnvCfg):
+    """Six-action joint policy whose reward gate is always open."""
+
+    method = "ungated_joint"
+    reward_gate_mode = "constant"
+
+
+@configclass
+class SageEnvCfg(ExcavatorPpoEnvCfg):
+    """Six-action SAGE policy gated by the measured struggling intensity."""
+
+    method = "sage"
+    reward_gate_mode = "struggling"
