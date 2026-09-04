@@ -13,6 +13,7 @@ CFG = ROOT / "source/excavator_ppo/excavator_ppo/tasks/direct/excavator_ppo/exca
 ENV = ROOT / "source/excavator_ppo/excavator_ppo/tasks/direct/excavator_ppo/excavator_ppo_env.py"
 PPO = ROOT / "source/excavator_ppo/excavator_ppo/tasks/direct/excavator_ppo/agents/rsl_rl_ppo_cfg.py"
 REGISTRY = ROOT / "source/excavator_ppo/excavator_ppo/tasks/direct/excavator_ppo/__init__.py"
+EVALUATE = ROOT / "scripts/rsl_rl/evaluate.py"
 
 
 def class_assignments(path: Path, class_name: str) -> dict:
@@ -80,3 +81,38 @@ def test_ppo_budget_and_network_are_unchanged():
     source = PPO.read_text(encoding="utf-8")
     assert "actor_hidden_dims=[256, 128, 64]" in source
     assert "critic_hidden_dims=[256, 128, 64]" in source
+
+
+def test_evaluation_protocol_is_separate_and_deterministic():
+    source = EVALUATE.read_text(encoding="utf-8")
+    assert "policy_module.act_inference" in source
+    assert "policy_module.requires_grad_(False)" in source
+    assert "env_cfg.terrain.terrain_generator.seed = args_cli.test_seed" in source
+    assert "generator.manual_seed(args_cli.test_seed)" in source
+    assert "_apply_fixed_scenarios(env.unwrapped)" in source
+    assert "env_cfg.episode_length_s != 130.0" in source
+    assert "only the first episode per environment is recorded" in source
+    for outcome in ("success", "policy_tilt_failure", "timeout_incomplete", "invalid_edge_fall"):
+        assert outcome in source
+
+
+def test_evaluation_writes_required_csv_metrics():
+    source = EVALUATE.read_text(encoding="utf-8")
+    required_fields = (
+        "method",
+        "train_seed",
+        "test_scene_id",
+        "outcome",
+        "return",
+        "episode_length_s",
+        "success_time_s",
+        "max_forward_progress_m",
+        "tilt_detected",
+        "non_struggling_contact_rate",
+        "effective_contact_rate",
+        "struggling_recovery_rate",
+    )
+    for field in required_fields:
+        assert f'"{field}"' in source
+    for terrain in ("random_rough", "pyramid_stairs", "wave", "discrete_obstacles"):
+        assert f'"{terrain}":' in source

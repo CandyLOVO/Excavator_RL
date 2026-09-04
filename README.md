@@ -21,13 +21,18 @@ Evaluate any checkpoint with the same method selector:
 ```bash
 python scripts/rsl_rl/evaluate.py \
   --method sage \
-  --checkpoint logs/rsl_rl/icra_sage/<run>/model_1500.pt \
-  --episodes 100 --seed 100 --headless
+  --checkpoint logs/rsl_rl/icra_sage/<run>/model_1499.pt \
+  --train-seed 42 --test-seed 100 \
+  --episodes 100 --output results/sage_seed42 --headless
 ```
 
-The resulting JSON records success, return, episode length, and the true
-struggling signal `g_` for every episode. `g_` remains measured for the ungated
-ablation even though that method uses `reward_gate = 1`.
+Evaluation uses the deterministic policy mean and exactly one first episode per
+parallel environment. A fixed test seed controls terrain generation, initial
+position/yaw, and speed command across all three methods. The per-episode CSV
+records mutually exclusive outcomes, progress through each terrain type,
+tilting, contact, and struggle-recovery metrics; a summary JSON is written next
+to it. `g_` remains measured for the ungated ablation even though that method
+uses `reward_gate = 1`.
 
 ## Overview
 
