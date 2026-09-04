@@ -91,6 +91,14 @@ OUTCOME_NAMES = {
     3: "timeout_incomplete",
     4: "invalid_edge_fall",
 }
+INVALID_REASON_NAMES = {
+    0: "",
+    1: "initial_settling_unstable",
+    2: "lateral_terrain_edge_exit",
+    3: "rear_terrain_edge_exit",
+    4: "terrain_void_fall",
+    5: "nonfinite_simulation_state",
+}
 TERRAIN_COLUMNS = {
     "random_rough": 1,
     "pyramid_stairs": 2,
@@ -244,6 +252,9 @@ class FirstEpisodeRecorder:
         self.struggle_events = torch.zeros(self.num_envs, device=self.device)
         self.struggle_recoveries = torch.zeros(self.num_envs, device=self.device)
         self.outcome_code = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
+        # Only invalid episodes are excluded from the completion-rate denominator.
+        # Keep a mutually exclusive reason so every exclusion is auditable.
+        self.invalid_reason_code = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
         self.success_time = torch.full((self.num_envs,), float("nan"), device=self.device)
         self.records: list[dict] = []
 
@@ -270,10 +281,18 @@ class FirstEpisodeRecorder:
         policy_active = active & ~settling
         next_step = self.step_count + 1
 
-        finite_state = torch.isfinite(root_pos).all(dim=1) & torch.isfinite(gravity_z)
+        finite_state = (
+            torch.isfinite(root_pos).all(dim=1)
+            & torch.isfinite(base_env.robot.data.root_quat_w).all(dim=1)
+            & torch.isfinite(base_env.robot.data.root_link_vel_w).all(dim=1)
+            & torch.isfinite(base_env.robot.data.joint_pos).all(dim=1)
+            & torch.isfinite(base_env.robot.data.joint_vel).all(dim=1)
+            & torch.isfinite(gravity_z)
+        )
         track_min_y = -0.5 * base_env.cfg.track_num_stages * base_env.cfg.track_section_length
-        edge_exit = (torch.abs(root_pos[:, 0]) > base_env.half_track_width) | (root_pos[:, 1] < track_min_y)
-        anomalous_fall = (root_pos[:, 2] < -5.0) | ~finite_state
+        lateral_edge_exit = torch.abs(root_pos[:, 0]) > base_env.half_track_width
+        rear_edge_exit = root_pos[:, 1] < track_min_y
+        terrain_void_fall = root_pos[:, 2] < -5.0
         stable_now = finite_state & (gravity_z <= -0.8) & (root_pos[:, 2] > -2.0)
         self.landing_stable_counter = torch.where(
             settling & stable_now,
@@ -282,7 +301,28 @@ class FirstEpisodeRecorder:
         )
         finishing_settle = settling & ((self.settling_count + 1) >= self.settling_steps)
         landing_invalid = finishing_settle & (self.landing_stable_counter < self.landing_stable_steps)
-        invalid = active & (edge_exit | anomalous_fall | landing_invalid)
+        invalid_reason = torch.zeros_like(self.invalid_reason_code)
+        # Priority is deliberate: a non-finite state is a simulator failure;
+        # otherwise preserve the first geometrically meaningful exclusion.
+        invalid_reason = torch.where(~finite_state, 5, invalid_reason)
+        invalid_reason = torch.where(finite_state & landing_invalid, 1, invalid_reason)
+        invalid_reason = torch.where(
+            finite_state & ~landing_invalid & lateral_edge_exit, 2, invalid_reason
+        )
+        invalid_reason = torch.where(
+            finite_state & ~landing_invalid & ~lateral_edge_exit & rear_edge_exit, 3, invalid_reason
+        )
+        invalid_reason = torch.where(
+            finite_state
+            & ~landing_invalid
+            & ~lateral_edge_exit
+            & ~rear_edge_exit
+            & terrain_void_fall,
+            4,
+            invalid_reason,
+        )
+        invalid = active & (invalid_reason != 0)
+        self.invalid_reason_code = torch.where(invalid, invalid_reason, self.invalid_reason_code)
 
         final_flat_start_y = track_min_y + (base_env.cfg.track_num_stages - 1) * base_env.cfg.track_section_length
         success = policy_active & (root_pos[:, 1] >= final_flat_start_y) & ~invalid
@@ -381,6 +421,7 @@ class FirstEpisodeRecorder:
 
     def _build_record(self, base_env, env_id: int) -> dict:
         outcome = OUTCOME_NAMES[int(self.outcome_code[env_id].item())]
+        invalid_reason = INVALID_REASON_NAMES[int(self.invalid_reason_code[env_id].item())]
         initial_y = float(self.initial_pos[env_id, 1].item())
         max_y = float(self.max_y[env_id].item())
         section_length = base_env.cfg.track_section_length
@@ -393,6 +434,8 @@ class FirstEpisodeRecorder:
             "test_scene_id": self._scenario_id(env_id),
             "env_id": env_id,
             "outcome": outcome,
+            "excluded_from_success_denominator": outcome == "invalid_edge_fall",
+            "invalid_exclusion_reason": invalid_reason,
             "return": float(self.return_sum[env_id].item()),
             "episode_length_steps": int(self.step_count[env_id].item()),
             "episode_length_s": float(self.step_count[env_id].item() * self.dt),
@@ -508,8 +551,14 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
         writer.writerows(recorder.records)
 
     counts = {outcome: sum(row["outcome"] == outcome for row in recorder.records) for outcome in OUTCOME_NAMES.values()}
+    invalid_reason_counts = {
+        reason: sum(row["invalid_exclusion_reason"] == reason for row in recorder.records)
+        for reason in INVALID_REASON_NAMES.values()
+        if reason
+    }
     valid_total = args_cli.episodes - counts["invalid_edge_fall"]
     completion_rate = counts["success"] / valid_total if valid_total else float("nan")
+    all_episode_success_rate = counts["success"] / args_cli.episodes
     timeout_rate = counts["timeout_incomplete"] / valid_total if valid_total else float("nan")
     tilt_failure_rate = counts["policy_tilt_failure"] / valid_total if valid_total else float("nan")
     summary = {
@@ -535,11 +584,31 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
         "struggling_threshold": args_cli.struggling_threshold,
         "outcome_counts": counts,
         "completion_rate": completion_rate,
+        "all_episode_success_rate": all_episode_success_rate,
         "timeout_incomplete_rate": timeout_rate,
         "policy_tilt_failure_rate": tilt_failure_rate,
         "invalid_edge_fall_count": counts["invalid_edge_fall"],
+        "invalid_exclusion_reason_counts": invalid_reason_counts,
+        "denominator_exclusion_policy": {
+            "excluded": [
+                "initial_settling_unstable",
+                "lateral_terrain_edge_exit",
+                "rear_terrain_edge_exit",
+                "terrain_void_fall",
+                "nonfinite_simulation_state",
+            ],
+            "not_excluded": [
+                "slow_or_incorrect_initial_turn",
+                "tactical_reverse_without_timely_recovery",
+                "obstacle_traversal_failure_or_stall",
+                "persistent_off-heading_motion",
+                "policy_tilt_failure",
+                "timeout_incomplete",
+            ],
+        },
         "metric_definitions": {
             "completion_rate": "success / (episodes - invalid_edge_fall)",
+            "all_episode_success_rate": "success / episodes, with no denominator exclusions",
             "timeout_incomplete_rate": "timeout_incomplete / valid_episodes",
             "policy_tilt_failure_rate": "policy_tilt_failure / valid_episodes",
             "non_struggling_contact_rate": (
@@ -559,9 +628,16 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
         file.write("\n")
 
     print(f"Completion rate:          {completion_rate:.6f} ({counts['success']}/{valid_total})")
+    print(
+        f"All-episode success rate: {all_episode_success_rate:.6f} "
+        f"({counts['success']}/{args_cli.episodes})"
+    )
     print(f"Timeout incomplete rate: {timeout_rate:.6f} ({counts['timeout_incomplete']}/{valid_total})")
     print(f"Policy tilt failure rate: {tilt_failure_rate:.6f} ({counts['policy_tilt_failure']}/{valid_total})")
     print(f"Invalid edge/fall count:  {counts['invalid_edge_fall']}")
+    for reason, count in invalid_reason_counts.items():
+        if count:
+            print(f"  - {reason}: {count}")
     print(f"Per-episode CSV:          {csv_path}")
     print(f"Summary JSON:             {summary_path}")
     env.close()

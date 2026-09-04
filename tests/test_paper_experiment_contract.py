@@ -103,6 +103,8 @@ def test_evaluation_writes_required_csv_metrics():
         "train_seed",
         "test_scene_id",
         "outcome",
+        "excluded_from_success_denominator",
+        "invalid_exclusion_reason",
         "return",
         "episode_length_s",
         "success_time_s",
@@ -116,3 +118,25 @@ def test_evaluation_writes_required_csv_metrics():
         assert f'"{field}"' in source
     for terrain in ("random_rough", "pyramid_stairs", "wave", "discrete_obstacles"):
         assert f'"{terrain}":' in source
+
+
+def test_evaluation_denominator_exclusions_are_auditable():
+    source = EVALUATE.read_text(encoding="utf-8")
+    for reason in (
+        "initial_settling_unstable",
+        "lateral_terrain_edge_exit",
+        "rear_terrain_edge_exit",
+        "terrain_void_fall",
+        "nonfinite_simulation_state",
+    ):
+        assert reason in source
+    for valid_failure in (
+        "slow_or_incorrect_initial_turn",
+        "tactical_reverse_without_timely_recovery",
+        "obstacle_traversal_failure_or_stall",
+        "policy_tilt_failure",
+        "timeout_incomplete",
+    ):
+        assert valid_failure in source
+    assert '"all_episode_success_rate"' in source
+    assert '"success / episodes, with no denominator exclusions"' in source
