@@ -111,6 +111,10 @@ def test_evaluation_writes_required_csv_metrics():
         "episode_length_s",
         "success_time_s",
         "max_forward_progress_m",
+        "net_forward_progress_m",
+        "path_length_xy_m",
+        "max_abs_roll_deg",
+        "max_abs_pitch_deg",
         "tilt_detected",
         "non_struggling_contact_rate",
         "effective_contact_rate",
@@ -120,6 +124,15 @@ def test_evaluation_writes_required_csv_metrics():
         assert f'"{field}"' in source
     for terrain in ("random_rough", "pyramid_stairs", "wave", "discrete_obstacles"):
         assert f'"{terrain}":' in source
+        for suffix in (
+            "first_enter_time_s",
+            "first_pass_time_s",
+            "traversal_time_s",
+            "residence_time_s",
+        ):
+            assert suffix in source
+    assert '"diagnostic_metrics"' in source
+    assert '"stage_metrics_valid_episodes"' in source
 
 
 def test_evaluation_denominator_exclusions_are_auditable():

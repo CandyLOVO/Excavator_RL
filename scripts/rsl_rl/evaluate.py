@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import os
+import statistics
 import sys
 import types
 from pathlib import Path
@@ -137,6 +138,60 @@ TERRAIN_COLUMNS = {
     "wave": 3,
     "discrete_obstacles": 4,
 }
+TRACK_STAGE_COLUMNS = {
+    "flat_start": 0,
+    **TERRAIN_COLUMNS,
+    "flat_end": 5,
+}
+
+
+def _percentile(values: list[float], percentile: float) -> float:
+    """Return a linearly interpolated percentile without a NumPy dependency."""
+    if not values:
+        return float("nan")
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * percentile
+    lower = int(math.floor(position))
+    upper = int(math.ceil(position))
+    if lower == upper:
+        return ordered[lower]
+    fraction = position - lower
+    return ordered[lower] * (1.0 - fraction) + ordered[upper] * fraction
+
+
+def _metric_stats(rows: list[dict], field: str) -> dict:
+    values = [float(row[field]) for row in rows if math.isfinite(float(row[field]))]
+    if not values:
+        return {
+            "count": 0,
+            "mean": float("nan"),
+            "median": float("nan"),
+            "std": float("nan"),
+            "min": float("nan"),
+            "max": float("nan"),
+            "p95": float("nan"),
+        }
+    return {
+        "count": len(values),
+        "mean": statistics.fmean(values),
+        "median": statistics.median(values),
+        "std": statistics.pstdev(values),
+        "min": min(values),
+        "max": max(values),
+        "p95": _percentile(values, 0.95),
+    }
+
+
+def _diagnostic_stats(rows: list[dict]) -> dict:
+    fields = (
+        "max_forward_progress_m",
+        "net_forward_progress_m",
+        "path_length_xy_m",
+        "max_abs_roll_deg",
+        "max_abs_pitch_deg",
+        "episode_length_s",
+    )
+    return {field: _metric_stats(rows, field) for field in fields}
 
 
 def _sha256(path: str) -> str:
@@ -261,6 +316,9 @@ class FirstEpisodeRecorder:
         _, _, spawn_yaw = math_utils.euler_xyz_from_quat(env.robot.data.root_quat_w.clone())
         self.spawn_yaw = spawn_yaw
         self.max_y = self.spawn_pos[:, 1].clone()
+        self.final_pos = self.spawn_pos.clone()
+        self.last_measured_pos = self.spawn_pos.clone()
+        self.path_length_xy = torch.zeros(self.num_envs, device=self.device)
         self.initial_pos = self.spawn_pos.clone()
         self.initial_yaw = self.spawn_yaw.clone()
         self.initial_speed_command = env.raw_lin_vel_cmd.clone()
@@ -276,6 +334,19 @@ class FirstEpisodeRecorder:
         self.tilt_counter = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
         self.any_tilt = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.max_gravity_z = torch.full((self.num_envs,), -1.0, device=self.device)
+        self.max_abs_roll = torch.zeros(self.num_envs, device=self.device)
+        self.max_abs_pitch = torch.zeros(self.num_envs, device=self.device)
+
+        stage_count = len(TRACK_STAGE_COLUMNS)
+        self.stage_steps = torch.zeros(
+            (self.num_envs, stage_count), dtype=torch.long, device=self.device
+        )
+        self.stage_first_enter_time = torch.full(
+            (self.num_envs, stage_count), float("nan"), device=self.device
+        )
+        self.stage_first_pass_time = torch.full(
+            (self.num_envs, stage_count), float("nan"), device=self.device
+        )
 
         self.non_struggling_steps = torch.zeros(self.num_envs, device=self.device)
         self.non_struggling_contact_steps = torch.zeros(self.num_envs, device=self.device)
@@ -472,8 +543,49 @@ class FirstEpisodeRecorder:
 
         self.return_sum += rewards * measured.float()
         self.step_count += measured.long()
+        measured_time = self.step_count.float() * self.dt
+        xy_delta = torch.linalg.vector_norm(
+            root_pos[:, :2] - self.last_measured_pos[:, :2], dim=1
+        )
+        self.path_length_xy += xy_delta * measured.float()
+        self.final_pos = torch.where(measured.unsqueeze(1), root_pos[:, :3], self.final_pos)
+        self.last_measured_pos = torch.where(
+            measured.unsqueeze(1), root_pos[:, :3], self.last_measured_pos
+        )
         self.max_y = torch.where(measured, torch.maximum(self.max_y, root_pos[:, 1]), self.max_y)
         self.max_gravity_z = torch.where(measured, torch.maximum(self.max_gravity_z, gravity_z), self.max_gravity_z)
+        roll, pitch, _ = math_utils.euler_xyz_from_quat(base_env.robot.data.root_quat_w)
+        self.max_abs_roll = torch.where(
+            measured, torch.maximum(self.max_abs_roll, torch.abs(roll)), self.max_abs_roll
+        )
+        self.max_abs_pitch = torch.where(
+            measured, torch.maximum(self.max_abs_pitch, torch.abs(pitch)), self.max_abs_pitch
+        )
+
+        section_length = base_env.cfg.track_section_length
+        track_start = -0.5 * base_env.cfg.track_num_stages * section_length
+        current_stage = torch.floor((root_pos[:, 1] - track_start) / section_length).long()
+        for stage_name, column in TRACK_STAGE_COLUMNS.items():
+            in_stage = measured & (current_stage == column)
+            self.stage_steps[:, column] += in_stage.long()
+            stage_lower_y = track_start + column * section_length
+            stage_upper_y = (
+                stage_lower_y
+                if column == len(TRACK_STAGE_COLUMNS) - 1
+                else stage_lower_y + section_length
+            )
+            entered = measured & (root_pos[:, 1] >= stage_lower_y)
+            passed = measured & (root_pos[:, 1] >= stage_upper_y)
+            self.stage_first_enter_time[:, column] = torch.where(
+                entered & torch.isnan(self.stage_first_enter_time[:, column]),
+                measured_time,
+                self.stage_first_enter_time[:, column],
+            )
+            self.stage_first_pass_time[:, column] = torch.where(
+                passed & torch.isnan(self.stage_first_pass_time[:, column]),
+                measured_time,
+                self.stage_first_pass_time[:, column],
+            )
         self.non_struggling_steps += (measured & non_struggling).float()
         self.non_struggling_contact_steps += (measured & non_struggling & contact).float()
         self.contact_steps += (measured & contact).float()
@@ -500,6 +612,9 @@ class FirstEpisodeRecorder:
             self.initial_yaw[ids] = initial_yaw
             self.initial_effective_speed_command[ids] = base_env.commands[ids, 0]
             self.max_y[ids] = root_pos[ids, 1]
+            self.final_pos[ids] = root_pos[ids, :3]
+            self.last_measured_pos[ids] = root_pos[ids, :3]
+            self.stage_first_enter_time[ids, 0] = 0.0
         return rewards
 
     @staticmethod
@@ -525,6 +640,7 @@ class FirstEpisodeRecorder:
         invalid_reason = INVALID_REASON_NAMES[int(self.invalid_reason_code[env_id].item())]
         initial_y = float(self.initial_pos[env_id, 1].item())
         max_y = float(self.max_y[env_id].item())
+        final_y = float(self.final_pos[env_id, 1].item())
         section_length = base_env.cfg.track_section_length
         track_start = -0.5 * base_env.cfg.track_num_stages * section_length
 
@@ -544,7 +660,12 @@ class FirstEpisodeRecorder:
             "episode_length_s": float(self.step_count[env_id].item() * self.dt),
             "success_time_s": float(self.success_time[env_id].item()),
             "max_forward_progress_m": max(0.0, max_y - initial_y),
+            "net_forward_progress_m": final_y - initial_y,
+            "path_length_xy_m": float(self.path_length_xy[env_id].item()),
             "max_world_y_m": max_y,
+            "final_x_m": float(self.final_pos[env_id, 0].item()),
+            "final_y_m": final_y,
+            "final_z_m": float(self.final_pos[env_id, 2].item()),
             "initial_x_m": float(self.initial_pos[env_id, 0].item()),
             "initial_y_m": initial_y,
             "initial_z_m": float(self.initial_pos[env_id, 2].item()),
@@ -561,6 +682,10 @@ class FirstEpisodeRecorder:
             "tilt_detected": bool(self.any_tilt[env_id].item()),
             "policy_tilt_failure": outcome == "policy_tilt_failure",
             "max_gravity_body_z": float(self.max_gravity_z[env_id].item()),
+            "max_abs_roll_rad": float(self.max_abs_roll[env_id].item()),
+            "max_abs_roll_deg": math.degrees(float(self.max_abs_roll[env_id].item())),
+            "max_abs_pitch_rad": float(self.max_abs_pitch[env_id].item()),
+            "max_abs_pitch_deg": math.degrees(float(self.max_abs_pitch[env_id].item())),
             "non_struggling_contact_rate": self._ratio(
                 float(self.non_struggling_contact_steps[env_id].item()),
                 float(self.non_struggling_steps[env_id].item()),
@@ -576,11 +701,41 @@ class FirstEpisodeRecorder:
             "struggling_event_count": int(self.struggle_events[env_id].item()),
             "struggling_recovery_count": int(self.struggle_recoveries[env_id].item()),
         }
-        for terrain_name, column in TERRAIN_COLUMNS.items():
+        furthest_stage = "before_track"
+        for stage_name, column in TRACK_STAGE_COLUMNS.items():
             lower_y = track_start + column * section_length
-            upper_y = lower_y + section_length
-            record[f"{terrain_name}_entered"] = max_y >= lower_y
-            record[f"{terrain_name}_passed"] = max_y >= upper_y
+            upper_y = (
+                lower_y if column == len(TRACK_STAGE_COLUMNS) - 1 else lower_y + section_length
+            )
+            entered = max_y >= lower_y
+            passed = max_y >= upper_y
+            record[f"{stage_name}_entered"] = entered
+            record[f"{stage_name}_passed"] = passed
+            enter_time = float(self.stage_first_enter_time[env_id, column].item())
+            pass_time = float(self.stage_first_pass_time[env_id, column].item())
+            record[f"{stage_name}_first_enter_time_s"] = enter_time
+            record[f"{stage_name}_first_pass_time_s"] = pass_time
+            record[f"{stage_name}_traversal_time_s"] = (
+                pass_time - enter_time
+                if math.isfinite(enter_time) and math.isfinite(pass_time)
+                else float("nan")
+            )
+            record[f"{stage_name}_residence_time_s"] = float(
+                self.stage_steps[env_id, column].item() * self.dt
+            )
+            if entered:
+                furthest_stage = stage_name
+        record["furthest_stage_reached"] = furthest_stage
+        record["terminal_stage"] = next(
+            (
+                stage_name
+                for stage_name, column in TRACK_STAGE_COLUMNS.items()
+                if track_start + column * section_length
+                <= final_y
+                < track_start + (column + 1) * section_length
+            ),
+            "outside_track",
+        )
         return record
 
     def _reset_idx(self, base_env, env_ids) -> None:
@@ -660,6 +815,55 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
         for reason in INVALID_REASON_NAMES.values()
         if reason
     }
+    valid_rows = [row for row in recorder.records if not row["excluded_from_success_denominator"]]
+    diagnostic_summary = {
+        "all_episodes": _diagnostic_stats(recorder.records),
+        "valid_episodes": _diagnostic_stats(valid_rows),
+        "by_outcome": {
+            outcome: _diagnostic_stats(
+                [row for row in recorder.records if row["outcome"] == outcome]
+            )
+            for outcome in OUTCOME_NAMES.values()
+        },
+    }
+    terminal_stage_counts_by_outcome = {
+        outcome: {
+            stage_name: sum(
+                row["outcome"] == outcome and row["terminal_stage"] == stage_name
+                for row in recorder.records
+            )
+            for stage_name in (*TRACK_STAGE_COLUMNS.keys(), "outside_track")
+        }
+        for outcome in OUTCOME_NAMES.values()
+    }
+    furthest_stage_counts_by_outcome = {
+        outcome: {
+            stage_name: sum(
+                row["outcome"] == outcome and row["furthest_stage_reached"] == stage_name
+                for row in recorder.records
+            )
+            for stage_name in (*TRACK_STAGE_COLUMNS.keys(), "before_track")
+        }
+        for outcome in OUTCOME_NAMES.values()
+    }
+    stage_summary = {}
+    for stage_name in TRACK_STAGE_COLUMNS:
+        entered_rows = [row for row in valid_rows if row[f"{stage_name}_entered"]]
+        passed_rows = [row for row in valid_rows if row[f"{stage_name}_passed"]]
+        stage_summary[stage_name] = {
+            "entered_count": len(entered_rows),
+            "entered_rate": len(entered_rows) / len(valid_rows) if valid_rows else float("nan"),
+            "passed_count": len(passed_rows),
+            "passed_rate": len(passed_rows) / len(valid_rows) if valid_rows else float("nan"),
+            "first_enter_time_s": _metric_stats(entered_rows, f"{stage_name}_first_enter_time_s"),
+            "first_pass_time_s": _metric_stats(passed_rows, f"{stage_name}_first_pass_time_s"),
+            "traversal_time_s": _metric_stats(passed_rows, f"{stage_name}_traversal_time_s"),
+            "residence_time_s": _metric_stats(entered_rows, f"{stage_name}_residence_time_s"),
+            "terminal_count": sum(row["terminal_stage"] == stage_name for row in valid_rows),
+            "furthest_reached_count": sum(
+                row["furthest_stage_reached"] == stage_name for row in valid_rows
+            ),
+        }
     valid_total = args_cli.episodes - counts["invalid_edge_fall"]
     completion_rate = counts["success"] / valid_total if valid_total else float("nan")
     all_episode_success_rate = counts["success"] / args_cli.episodes
@@ -696,10 +900,20 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
         "outcome_counts": counts,
         "completion_rate": completion_rate,
         "all_episode_success_rate": all_episode_success_rate,
+        "average_passage_distance_m_valid": diagnostic_summary["valid_episodes"][
+            "max_forward_progress_m"
+        ]["mean"],
+        "average_passage_distance_m_all": diagnostic_summary["all_episodes"][
+            "max_forward_progress_m"
+        ]["mean"],
         "timeout_incomplete_rate": timeout_rate,
         "policy_tilt_failure_rate": tilt_failure_rate,
         "invalid_edge_fall_count": counts["invalid_edge_fall"],
         "invalid_exclusion_reason_counts": invalid_reason_counts,
+        "diagnostic_metrics": diagnostic_summary,
+        "stage_metrics_valid_episodes": stage_summary,
+        "terminal_stage_counts_by_outcome": terminal_stage_counts_by_outcome,
+        "furthest_stage_counts_by_outcome": furthest_stage_counts_by_outcome,
         "denominator_exclusion_policy": {
             "excluded": [
                 "initial_settling_unstable",
@@ -732,6 +946,13 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
             "struggling_recovery_rate": (
                 "struggle events later reaching g_ < 0.1 with forward speed > 0.1m/s / struggle events"
             ),
+            "max_forward_progress_m": "furthest world-y reached minus post-settling initial world-y",
+            "net_forward_progress_m": "terminal world-y minus post-settling initial world-y",
+            "path_length_xy_m": "accumulated planar root displacement during policy control",
+            "max_abs_roll_deg": "maximum absolute root roll Euler angle during policy control",
+            "max_abs_pitch_deg": "maximum absolute root pitch Euler angle during policy control",
+            "stage_traversal_time_s": "first passage time minus first entry time; NaN if not passed",
+            "stage_residence_time_s": "total measured time whose root position lies within the stage",
         },
         "csv": str(csv_path),
     }
@@ -746,6 +967,23 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
     )
     print(f"Timeout incomplete rate: {timeout_rate:.6f} ({counts['timeout_incomplete']}/{valid_total})")
     print(f"Policy tilt failure rate: {tilt_failure_rate:.6f} ({counts['policy_tilt_failure']}/{valid_total})")
+    valid_diagnostics = diagnostic_summary["valid_episodes"]
+    print(
+        "Mean max progress:         "
+        f"{valid_diagnostics['max_forward_progress_m']['mean']:.6f} m"
+    )
+    print(
+        "Mean planar path length:   "
+        f"{valid_diagnostics['path_length_xy_m']['mean']:.6f} m"
+    )
+    print(
+        "Maximum absolute roll:    "
+        f"{valid_diagnostics['max_abs_roll_deg']['max']:.6f} deg"
+    )
+    print(
+        "Maximum absolute pitch:   "
+        f"{valid_diagnostics['max_abs_pitch_deg']['max']:.6f} deg"
+    )
     print(f"Invalid edge/fall count:  {counts['invalid_edge_fall']}")
     for reason, count in invalid_reason_counts.items():
         if count:
