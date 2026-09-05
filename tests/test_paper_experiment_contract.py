@@ -66,21 +66,13 @@ def test_reward_uses_unified_gate_and_keeps_true_g():
     reward_source = source[source.index("def _get_rewards"):source.index("def _get_dones")]
     assert "self.g_ = struggling_intensity" in reward_source
     assert "reward_gate = torch.ones_like(struggling_intensity)" in reward_source
-    # Only the assistance rewards are ablated. State-dependent recovery and
-    # regularization terms keep using the true measured struggle signal.
+    # The measured signal may only appear in its computation/assignment, not
+    # directly inside a gated reward term.
     assert "support_reward = reward_gate" in reward_source
-    assert "support_contact_reward = reward_gate" in reward_source
     assert "support_lift_reward = reward_gate" in reward_source
     assert "support_forward_reward = reward_gate" in reward_source
-    assert "backward_dampening = 1.0 - 0.5 * struggling_intensity" in reward_source
-    assert "progress_deficit_penalty = -struggling_intensity" in reward_source
-    assert "effective_struggle = torch.clamp(struggling_intensity + is_blocked" in reward_source
-    for diagnostic in (
-        "bucket_contact_strength_mean",
-        "bucket_relative_height_mean",
-        "upper_action_abs_mean",
-    ):
-        assert diagnostic in reward_source
+    assert "backward_dampening = 1.0 - 0.5 * reward_gate" in reward_source
+    assert "progress_deficit_penalty = -reward_gate" in reward_source
 
 
 def test_ppo_budget_and_network_are_unchanged():

@@ -495,11 +495,10 @@ class ExcavatorPpoEnv(DirectRLEnv):
         # 拖地惩罚 (-, 0]：顺畅行驶或是大差角转弯（尚未对准目标）时，严禁机械臂拖地。
         # 只有在底盘大体朝向目标，且由于遇到障碍物而导致受困时，才豁免拖地惩罚。
         heading_alignment_early = torch.clamp(torch.cos(self.heading_error), min=0.0)
-        # 为防止受困初期 g_ 尚未满导致误伤触地动作（引发“悬空不敢放臂”现象）
-        # 这是所有方法共享的状态相关惩罚豁免，不属于待消融的辅助奖励。
+        # 为防止受困初期 reward_gate 尚未满导致误伤触地动作（引发“悬空不敢放臂”现象）
         # 这里检测到指令要求前进且速度由于障碍被严重受阻，立刻给予触地惩罚豁免特权！
         is_blocked = ((cmd_forward_vel > 0.3) & (actual_forward_vel < 0.2)).float()
-        effective_struggle = torch.clamp(struggling_intensity + is_blocked, min=0.0, max=1.0)
+        effective_struggle = torch.clamp(reward_gate + is_blocked, min=0.0, max=1.0)
         drag_penalty = -contact_strength * (1.0 - heading_alignment_early * effective_struggle)
 
         # 上装能耗与拨浪鼓惩罚：
@@ -515,7 +514,7 @@ class ExcavatorPpoEnv(DirectRLEnv):
         # 获取当前底盘相对于上装的相对偏航角（保证平时机械臂尽量指向底盘正前方，随时准备越障）
         base_to_upper_yaw_error = torch.abs(self.robot.data.joint_pos[:, self._body_dof_idx[0]] - self.default_joint_pos[:, self._body_dof_idx[0]])
         # 尽量引导它把机械臂收回并且指着正前方，受困时稍微宽容以允许战术性走位
-        upper_alignment_reward = (1.0 - 0.5 * struggling_intensity) * torch.exp(-base_to_upper_yaw_error / 0.5)
+        upper_alignment_reward = (1.0 - 0.5 * reward_gate) * torch.exp(-base_to_upper_yaw_error / 0.5)
         
         # 【新增】严惩车体与底盘的偏角，强迫其必须整体正向面对目标，杜绝侧向顶起底盘或向后划船。允许约20度(0.35rad)容差
         cab_misalignment_penalty = -torch.square(torch.clamp(base_to_upper_yaw_error - 0.35, min=0.0))
@@ -544,9 +543,9 @@ class ExcavatorPpoEnv(DirectRLEnv):
         
         # 使用 cos 门控软惩罚未对齐时的前进。受困时允许短暂后退，
         # 使“抬臂→微退→重新支撑”的恢复动作不会被立即压制。
-        # This recovery shaping is shared by SAGE and Ungated Joint and uses
-        # the measured g_. Only the arm-assistance rewards below are ablated.
-        backward_dampening = 1.0 - 0.5 * struggling_intensity
+        # reward_gate is g_ for SAGE and one for Ungated Joint; this preserves
+        # the paper ablation's single intended difference.
+        backward_dampening = 1.0 - 0.5 * reward_gate
         progress_reward = torch.where(
             progress_reward_raw > 0,
             progress_reward_raw * heading_alignment,
@@ -570,11 +569,6 @@ class ExcavatorPpoEnv(DirectRLEnv):
         support_val = torch.clamp(combined_movement * 5.0, min=0.0, max=1.0)
         support_reward = reward_gate * contact_strength * heading_alignment * cab_alignment_factor * support_val
 
-        # 接触建立奖励解决“先有接触才有抬升/前进奖励”的探索断层。
-        # SAGE 仅在 g_ 激活时获得它；Ungated Joint 因 reward_gate=1 始终
-        # 激活它，从而形成论文所需的 always-on assistance 对照。
-        support_contact_reward = reward_gate * contact_strength * heading_alignment * cab_alignment_factor
-
         # (2) 动态反作用力激赏：不仅把铲斗按地上了，还借反作用力把底盘往上撑起了（有向上Z速度或产生较大的支撑位移），给予高分。
         # 这里关注支撑带来的实际底盘 Z 轴抬升效果。迫使它必须动态施力，而不是静态发呆。
         support_lift_reward = reward_gate * contact_strength * lift_vel * heading_alignment * cab_alignment_factor
@@ -586,23 +580,10 @@ class ExcavatorPpoEnv(DirectRLEnv):
         # 当底盘被抬起时（support_lift_reward较大），严惩车体yaw轴旋转，迫使其保持稳定对齐目标
         lift_spin_penalty = - support_lift_reward * torch.square(self.robot.data.root_com_ang_vel_b[:, 2])
 
-        # 目标提交 7fd87f8 的恢复算法：持续受困而未能恢复前进时产生
-        # 代价。它描述真实状态而非辅助奖励开关，所以两种联合策略都用 g_。
-        progress_deficit_penalty = -struggling_intensity
-
-        self.extras["log"]["Rewards/support_contact_mean"] = support_contact_reward.mean()
-        self.extras["log"]["Rewards/support_effect_mean"] = support_reward.mean()
-        self.extras["log"]["Rewards/support_lift_mean"] = support_lift_reward.mean()
-        self.extras["log"]["Rewards/support_forward_mean"] = support_forward_reward.mean()
-        bucket_height_relative_to_root = (
-            self.robot.data.body_link_pos_w[:, self._bucket_body_idx[0], 2]
-            - self.robot.data.root_pos_w[:, 2]
-        )
-        self.extras["log"]["Metrics/bucket_contact_strength_mean"] = contact_strength.mean()
-        self.extras["log"]["Metrics/bucket_relative_height_mean"] = (
-            bucket_height_relative_to_root.mean()
-        )
-        self.extras["log"]["Metrics/upper_action_abs_mean"] = torch.abs(upper_actions).mean()
+        # 目标提交 7fd87f8 的恢复算法：持续受困而未能恢复前进时
+        # 产生代价，促使策略改变支撑姿态而不是停在障碍立面前。这个项也
+        # 由统一 reward_gate 控制，避免引入 SAGE/Ungated 之外的差异。
+        progress_deficit_penalty = -reward_gate
 
         # 【新增】到达终点区域一半的稀疏奖励
         robot_pos = self.robot.data.root_pos_w
@@ -615,7 +596,6 @@ class ExcavatorPpoEnv(DirectRLEnv):
             + 4.0 * support_lift_reward                 # 受困进阶反馈：产生实际抬升效果！！
             + 6.0 * support_forward_reward              # 受困终极杀招：撑起车子并成功向目标滑动跨越障碍
             + 2.0 * support_reward                      # 新增：遇到障碍只要肯压地就给奖励，防止盲目挥臂
-            + 1.0 * support_contact_reward              # 建立铲斗支撑接触；Ungated 始终激活
             + 1.5 * heading_reward                      # 维持目标朝向对齐
             + 2.0 * backward_body_penalty               # 【新增】严惩倒车，迫使其高效原地转向
             + 1.0 * slip_penalty                        # 惩罚履带侧滑横着走
