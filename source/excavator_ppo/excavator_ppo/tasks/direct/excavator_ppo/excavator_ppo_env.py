@@ -541,11 +541,15 @@ class ExcavatorPpoEnv(DirectRLEnv):
         progress_vel = actual_vel_x * target_dir_x + actual_vel_y * target_dir_y
         progress_reward_raw = torch.clamp(progress_vel, min=-cfg.lin_vel_x_range[1], max=cfg.lin_vel_x_range[1])
         
-        # 使用 cos 门控软惩罚未对齐时的前进
+        # 使用 cos 门控软惩罚未对齐时的前进。受困时允许短暂后退，
+        # 使“抬臂→微退→重新支撑”的恢复动作不会被立即压制。
+        # reward_gate is g_ for SAGE and one for Ungated Joint; this preserves
+        # the paper ablation's single intended difference.
+        backward_dampening = 1.0 - 0.5 * reward_gate
         progress_reward = torch.where(
             progress_reward_raw > 0,
             progress_reward_raw * heading_alignment,
-            progress_reward_raw
+            progress_reward_raw * backward_dampening,
         )
         
         # 2. 受困越障反馈：重点鼓励产生“力学后果”的支撑！
@@ -576,6 +580,11 @@ class ExcavatorPpoEnv(DirectRLEnv):
         # 当底盘被抬起时（support_lift_reward较大），严惩车体yaw轴旋转，迫使其保持稳定对齐目标
         lift_spin_penalty = - support_lift_reward * torch.square(self.robot.data.root_com_ang_vel_b[:, 2])
 
+        # 目标提交 7fd87f8 的恢复算法：持续受困而未能恢复前进时
+        # 产生代价，促使策略改变支撑姿态而不是停在障碍立面前。这个项也
+        # 由统一 reward_gate 控制，避免引入 SAGE/Ungated 之外的差异。
+        progress_deficit_penalty = -reward_gate
+
         # 【新增】到达终点区域一半的稀疏奖励
         robot_pos = self.robot.data.root_pos_w
         reached_goal = robot_pos[:, 1] >= self.goal_y
@@ -601,6 +610,7 @@ class ExcavatorPpoEnv(DirectRLEnv):
             + 5.0 * arm_backward_penalty                # 【新增】严惩机械臂向后“划船”
             + 1.0 * air_shake_penalty                   # 【新增】修复“甩鞭”作弊
             + 5.0 * lift_spin_penalty                   # 【新增】严拒抬升车体时打转偏航，避免转向侧翻
+            + 3.0 * progress_deficit_penalty            # 受困时避免原地停滞，推动恢复动作
         )
 
         total_reward = torch.nan_to_num(total_reward, nan=0.0, posinf=0.0, neginf=0.0)

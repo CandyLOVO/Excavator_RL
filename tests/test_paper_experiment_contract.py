@@ -71,6 +71,8 @@ def test_reward_uses_unified_gate_and_keeps_true_g():
     assert "support_reward = reward_gate" in reward_source
     assert "support_lift_reward = reward_gate" in reward_source
     assert "support_forward_reward = reward_gate" in reward_source
+    assert "backward_dampening = 1.0 - 0.5 * reward_gate" in reward_source
+    assert "progress_deficit_penalty = -reward_gate" in reward_source
 
 
 def test_ppo_budget_and_network_are_unchanged():
