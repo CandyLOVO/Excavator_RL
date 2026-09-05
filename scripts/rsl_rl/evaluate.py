@@ -187,8 +187,8 @@ def _diagnostic_stats(rows: list[dict]) -> dict:
         "max_forward_progress_m",
         "net_forward_progress_m",
         "path_length_xy_m",
-        "max_abs_roll_deg",
-        "max_abs_pitch_deg",
+        "mean_abs_roll_deg",
+        "mean_abs_pitch_deg",
         "episode_length_s",
     )
     return {field: _metric_stats(rows, field) for field in fields}
@@ -334,8 +334,9 @@ class FirstEpisodeRecorder:
         self.tilt_counter = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
         self.any_tilt = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.max_gravity_z = torch.full((self.num_envs,), -1.0, device=self.device)
-        self.max_abs_roll = torch.zeros(self.num_envs, device=self.device)
-        self.max_abs_pitch = torch.zeros(self.num_envs, device=self.device)
+        self.sum_abs_roll = torch.zeros(self.num_envs, device=self.device)
+        self.sum_abs_pitch = torch.zeros(self.num_envs, device=self.device)
+        self.pose_sample_count = torch.zeros(self.num_envs, device=self.device)
 
         stage_count = len(TRACK_STAGE_COLUMNS)
         self.stage_steps = torch.zeros(
@@ -555,12 +556,9 @@ class FirstEpisodeRecorder:
         self.max_y = torch.where(measured, torch.maximum(self.max_y, root_pos[:, 1]), self.max_y)
         self.max_gravity_z = torch.where(measured, torch.maximum(self.max_gravity_z, gravity_z), self.max_gravity_z)
         roll, pitch, _ = math_utils.euler_xyz_from_quat(base_env.robot.data.root_quat_w)
-        self.max_abs_roll = torch.where(
-            measured, torch.maximum(self.max_abs_roll, torch.abs(roll)), self.max_abs_roll
-        )
-        self.max_abs_pitch = torch.where(
-            measured, torch.maximum(self.max_abs_pitch, torch.abs(pitch)), self.max_abs_pitch
-        )
+        self.sum_abs_roll += torch.abs(roll) * measured.float()
+        self.sum_abs_pitch += torch.abs(pitch) * measured.float()
+        self.pose_sample_count += measured.float()
 
         section_length = base_env.cfg.track_section_length
         track_start = -0.5 * base_env.cfg.track_num_stages * section_length
@@ -682,10 +680,18 @@ class FirstEpisodeRecorder:
             "tilt_detected": bool(self.any_tilt[env_id].item()),
             "policy_tilt_failure": outcome == "policy_tilt_failure",
             "max_gravity_body_z": float(self.max_gravity_z[env_id].item()),
-            "max_abs_roll_rad": float(self.max_abs_roll[env_id].item()),
-            "max_abs_roll_deg": math.degrees(float(self.max_abs_roll[env_id].item())),
-            "max_abs_pitch_rad": float(self.max_abs_pitch[env_id].item()),
-            "max_abs_pitch_deg": math.degrees(float(self.max_abs_pitch[env_id].item())),
+            "mean_abs_roll_rad": float(
+                (self.sum_abs_roll[env_id] / self.pose_sample_count[env_id].clamp(min=1.0)).item()
+            ),
+            "mean_abs_roll_deg": math.degrees(
+                float((self.sum_abs_roll[env_id] / self.pose_sample_count[env_id].clamp(min=1.0)).item())
+            ),
+            "mean_abs_pitch_rad": float(
+                (self.sum_abs_pitch[env_id] / self.pose_sample_count[env_id].clamp(min=1.0)).item()
+            ),
+            "mean_abs_pitch_deg": math.degrees(
+                float((self.sum_abs_pitch[env_id] / self.pose_sample_count[env_id].clamp(min=1.0)).item())
+            ),
             "non_struggling_contact_rate": self._ratio(
                 float(self.non_struggling_contact_steps[env_id].item()),
                 float(self.non_struggling_steps[env_id].item()),
@@ -949,8 +955,8 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
             "max_forward_progress_m": "furthest world-y reached minus post-settling initial world-y",
             "net_forward_progress_m": "terminal world-y minus post-settling initial world-y",
             "path_length_xy_m": "accumulated planar root displacement during policy control",
-            "max_abs_roll_deg": "maximum absolute root roll Euler angle during policy control",
-            "max_abs_pitch_deg": "maximum absolute root pitch Euler angle during policy control",
+            "mean_abs_roll_deg": "time-average absolute root roll Euler angle during policy control",
+            "mean_abs_pitch_deg": "time-average absolute root pitch Euler angle during policy control",
             "stage_traversal_time_s": "first passage time minus first entry time; NaN if not passed",
             "stage_residence_time_s": "total measured time whose root position lies within the stage",
         },
@@ -977,12 +983,12 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
         f"{valid_diagnostics['path_length_xy_m']['mean']:.6f} m"
     )
     print(
-        "Maximum absolute roll:    "
-        f"{valid_diagnostics['max_abs_roll_deg']['max']:.6f} deg"
+        "Mean absolute roll:       "
+        f"{valid_diagnostics['mean_abs_roll_deg']['mean']:.6f} deg"
     )
     print(
-        "Maximum absolute pitch:   "
-        f"{valid_diagnostics['max_abs_pitch_deg']['max']:.6f} deg"
+        "Mean absolute pitch:      "
+        f"{valid_diagnostics['mean_abs_pitch_deg']['mean']:.6f} deg"
     )
     print(f"Invalid edge/fall count:  {counts['invalid_edge_fall']}")
     for reason, count in invalid_reason_counts.items():

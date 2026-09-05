@@ -113,8 +113,8 @@ def test_evaluation_writes_required_csv_metrics():
         "max_forward_progress_m",
         "net_forward_progress_m",
         "path_length_xy_m",
-        "max_abs_roll_deg",
-        "max_abs_pitch_deg",
+        "mean_abs_roll_deg",
+        "mean_abs_pitch_deg",
         "tilt_detected",
         "non_struggling_contact_rate",
         "effective_contact_rate",
@@ -133,6 +133,10 @@ def test_evaluation_writes_required_csv_metrics():
             assert suffix in source
     assert '"diagnostic_metrics"' in source
     assert '"stage_metrics_valid_episodes"' in source
+    assert "sum_abs_roll" in source
+    assert "sum_abs_pitch" in source
+    assert "pose_sample_count" in source
+    assert "time-average absolute root roll" in source
 
 
 def test_evaluation_denominator_exclusions_are_auditable():
