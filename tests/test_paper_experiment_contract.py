@@ -130,6 +130,7 @@ def test_evaluation_denominator_exclusions_are_auditable():
         "rear_terrain_edge_exit",
         "terrain_void_fall",
         "nonfinite_simulation_state",
+        "edge_support_unavailable",
     ):
         assert reason in source
     for valid_failure in (
@@ -140,5 +141,12 @@ def test_evaluation_denominator_exclusions_are_auditable():
         "timeout_incomplete",
     ):
         assert valid_failure in source
+    for protocol_term in (
+        "bucket_outside_lateral_terrain",
+        "bucket_lowered",
+        "unsupported_edge_stall",
+        "edge_stall_hold_steps",
+    ):
+        assert protocol_term in source
     assert '"all_episode_success_rate"' in source
     assert '"success / episodes, with no denominator exclusions"' in source

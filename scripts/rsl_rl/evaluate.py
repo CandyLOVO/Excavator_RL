@@ -53,6 +53,30 @@ parser.add_argument(
 )
 parser.add_argument("--contact_force_threshold", type=float, default=50.0, help="Bucket contact threshold in N.")
 parser.add_argument("--struggling_threshold", type=float, default=0.5, help="Threshold defining a struggle event.")
+parser.add_argument(
+    "--edge_stall_margin_m",
+    type=float,
+    default=3.0,
+    help="Lateral distance to the terrain edge within which unsupported bucket stalls are checked.",
+)
+parser.add_argument(
+    "--edge_stall_hold_time",
+    type=float,
+    default=3.0,
+    help="Continuous seconds required before an unsupported edge stall is excluded.",
+)
+parser.add_argument(
+    "--edge_stall_progress_threshold",
+    type=float,
+    default=0.10,
+    help="Maximum goal-direction velocity (m/s) considered stalled at a terrain edge.",
+)
+parser.add_argument(
+    "--edge_stall_bucket_hang_below_root_m",
+    type=float,
+    default=0.35,
+    help="Minimum bucket drop below the root (m) used to identify a lowered bucket.",
+)
 cli_args.add_rsl_rl_args(parser)
 AppLauncher.add_app_launcher_args(parser)
 args_cli, hydra_args = parser.parse_known_args()
@@ -67,6 +91,13 @@ if args_cli.num_envs < args_cli.episodes:
     parser.error("--num_envs must be at least --episodes because only the first episode per environment is recorded")
 if args_cli.settling_time <= 0.0 or args_cli.tilt_hold_time <= 0.0:
     parser.error("--settling_time and --tilt_hold_time must be positive")
+if (
+    args_cli.edge_stall_margin_m <= 0.0
+    or args_cli.edge_stall_hold_time <= 0.0
+    or args_cli.edge_stall_progress_threshold < 0.0
+    or args_cli.edge_stall_bucket_hang_below_root_m <= 0.0
+):
+    parser.error("All edge-stall distances/times must be positive; the velocity threshold must be non-negative")
 sys.argv = [sys.argv[0]] + hydra_args
 
 app_launcher = AppLauncher(args_cli)
@@ -98,6 +129,7 @@ INVALID_REASON_NAMES = {
     3: "rear_terrain_edge_exit",
     4: "terrain_void_fall",
     5: "nonfinite_simulation_state",
+    6: "edge_support_unavailable",
 }
 TERRAIN_COLUMNS = {
     "random_rough": 1,
@@ -216,6 +248,7 @@ class FirstEpisodeRecorder:
         self.settling_steps = int(math.ceil(args_cli.settling_time / self.dt))
         self.landing_stable_steps = max(1, min(self.settling_steps, int(math.ceil(0.25 / self.dt))))
         self.tilt_hold_steps = max(1, int(math.ceil(args_cli.tilt_hold_time / self.dt)))
+        self.edge_stall_hold_steps = max(1, int(math.ceil(args_cli.edge_stall_hold_time / self.dt)))
         # Match ExcavatorPpoEnv._get_dones exactly: timeout at max_episode_length - 1.
         self.max_steps = env.max_episode_length - 1
 
@@ -255,6 +288,8 @@ class FirstEpisodeRecorder:
         # Only invalid episodes are excluded from the completion-rate denominator.
         # Keep a mutually exclusive reason so every exclusion is auditable.
         self.invalid_reason_code = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
+        self.edge_stall_counter = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
+        self.edge_stall_detected = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.success_time = torch.full((self.num_envs,), float("nan"), device=self.device)
         self.records: list[dict] = []
 
@@ -293,6 +328,34 @@ class FirstEpisodeRecorder:
         lateral_edge_exit = torch.abs(root_pos[:, 0]) > base_env.half_track_width
         rear_edge_exit = root_pos[:, 1] < track_min_y
         terrain_void_fall = root_pos[:, 2] < -5.0
+        terminal_root_vel = base_env.robot.data.body_link_vel_w[:, 0, :3]
+        target_yaw = base_env.commands[:, 3]
+        terminal_progress_vel = (
+            terminal_root_vel[:, 0] * torch.cos(target_yaw)
+            + terminal_root_vel[:, 1] * torch.sin(target_yaw)
+        )
+        bucket_pos = base_env.robot.data.body_link_pos_w[:, base_env._bucket_body_idx[0], :]
+        bucket_force = base_env._bucket_contact.data.net_forces_w[:, 0, 2].clamp(min=0.0)
+        lateral_edge_distance = base_env.half_track_width - torch.abs(root_pos[:, 0])
+        root_near_lateral_edge = (lateral_edge_distance >= 0.0) & (
+            lateral_edge_distance <= args_cli.edge_stall_margin_m
+        )
+        bucket_outside_lateral_terrain = torch.abs(bucket_pos[:, 0]) > base_env.half_track_width
+        bucket_lowered = bucket_pos[:, 2] < (
+            root_pos[:, 2] - args_cli.edge_stall_bucket_hang_below_root_m
+        )
+        unsupported_edge_stall_now = (
+            root_near_lateral_edge
+            & bucket_outside_lateral_terrain
+            & bucket_lowered
+            & (bucket_force < args_cli.contact_force_threshold)
+            & (terminal_progress_vel < args_cli.edge_stall_progress_threshold)
+        )
+        edge_support_unavailable = (
+            policy_active
+            & unsupported_edge_stall_now
+            & (self.edge_stall_counter >= self.edge_stall_hold_steps)
+        )
         stable_now = finite_state & (gravity_z <= -0.8) & (root_pos[:, 2] > -2.0)
         self.landing_stable_counter = torch.where(
             settling & stable_now,
@@ -319,6 +382,16 @@ class FirstEpisodeRecorder:
             & ~rear_edge_exit
             & terrain_void_fall,
             4,
+            invalid_reason,
+        )
+        invalid_reason = torch.where(
+            finite_state
+            & ~landing_invalid
+            & ~lateral_edge_exit
+            & ~rear_edge_exit
+            & ~terrain_void_fall
+            & edge_support_unavailable,
+            6,
             invalid_reason,
         )
         invalid = active & (invalid_reason != 0)
@@ -361,6 +434,34 @@ class FirstEpisodeRecorder:
         target_yaw = base_env.commands[:, 3]
         progress_vel = root_vel[:, 0] * torch.cos(target_yaw) + root_vel[:, 1] * torch.sin(target_yaw)
         effective_contact = contact & struggling & ((progress_vel > 0.05) | (root_vel[:, 2] > 0.05))
+
+        # This is not a general obstacle stall. It identifies a geometry-induced
+        # invalid case: the root remains near a lateral edge while the lowered
+        # bucket extends out of the finite terrain, so no vertical support point
+        # exists for the attempted support-assisted turn.
+        bucket_pos = base_env.robot.data.body_link_pos_w[:, base_env._bucket_body_idx[0], :]
+        lateral_edge_distance = base_env.half_track_width - torch.abs(root_pos[:, 0])
+        root_near_lateral_edge = (lateral_edge_distance >= 0.0) & (
+            lateral_edge_distance <= args_cli.edge_stall_margin_m
+        )
+        bucket_outside_lateral_terrain = torch.abs(bucket_pos[:, 0]) > base_env.half_track_width
+        bucket_lowered = bucket_pos[:, 2] < (
+            root_pos[:, 2] - args_cli.edge_stall_bucket_hang_below_root_m
+        )
+        unsupported_edge_stall = (
+            measured
+            & root_near_lateral_edge
+            & bucket_outside_lateral_terrain
+            & bucket_lowered
+            & ~contact
+            & (progress_vel < args_cli.edge_stall_progress_threshold)
+        )
+        self.edge_stall_counter = torch.where(
+            unsupported_edge_stall,
+            self.edge_stall_counter + 1,
+            torch.zeros_like(self.edge_stall_counter),
+        )
+        self.edge_stall_detected |= unsupported_edge_stall
 
         new_struggle = measured & struggling & ~self.struggle_active
         recovered = measured & self.struggle_active & (base_env.g_ < 0.1) & (progress_vel > 0.1)
@@ -436,6 +537,8 @@ class FirstEpisodeRecorder:
             "outcome": outcome,
             "excluded_from_success_denominator": outcome == "invalid_edge_fall",
             "invalid_exclusion_reason": invalid_reason,
+            "edge_support_unavailable_detected": bool(self.edge_stall_detected[env_id].item()),
+            "edge_support_unavailable_duration_s": float(self.edge_stall_counter[env_id].item() * self.dt),
             "return": float(self.return_sum[env_id].item()),
             "episode_length_steps": int(self.step_count[env_id].item()),
             "episode_length_s": float(self.step_count[env_id].item() * self.dt),
@@ -490,6 +593,7 @@ class FirstEpisodeRecorder:
                 raise RuntimeError(f"Environment {env_id} reset without an evaluation outcome.")
             self.records.append(self._build_record(base_env, env_id))
         self.completed[finished_ids] = True
+        self.edge_stall_counter[finished_ids] = 0
         self._original_reset_idx(env_ids)
 
     def policy_actions(self, policy, obs) -> torch.Tensor:
@@ -582,6 +686,13 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
         "tilt_hold_time_s": args_cli.tilt_hold_time,
         "contact_force_threshold_n": args_cli.contact_force_threshold,
         "struggling_threshold": args_cli.struggling_threshold,
+        "edge_support_unavailable_protocol": {
+            "edge_margin_m": args_cli.edge_stall_margin_m,
+            "continuous_hold_time_s": args_cli.edge_stall_hold_time,
+            "max_goal_direction_speed_mps": args_cli.edge_stall_progress_threshold,
+            "bucket_drop_below_root_m": args_cli.edge_stall_bucket_hang_below_root_m,
+            "requires": "root near lateral edge; lowered bucket outside terrain; no vertical bucket support; no goal progress",
+        },
         "outcome_counts": counts,
         "completion_rate": completion_rate,
         "all_episode_success_rate": all_episode_success_rate,
@@ -596,6 +707,7 @@ def main(env_cfg, agent_cfg: RslRlBaseRunnerCfg):
                 "rear_terrain_edge_exit",
                 "terrain_void_fall",
                 "nonfinite_simulation_state",
+                "edge_support_unavailable",
             ],
             "not_excluded": [
                 "slow_or_incorrect_initial_turn",
