@@ -10,8 +10,35 @@ from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.terrains.terrain_generator_cfg import TerrainGeneratorCfg
 from isaaclab.sensors import RayCasterCfg, ContactSensorCfg, patterns
 import isaaclab.terrains as terrain_gen
+from isaaclab.terrains.terrain_generator import TerrainGenerator
 import isaaclab.sim as sim_utils
 import math
+import numpy as np
+
+
+class ColoredTrackTerrainGenerator(TerrainGenerator):
+    """Apply natural colors to the six generated terrain sections."""
+
+    SECTION_COLORS = np.asarray(
+        [
+            (55, 38, 24, 255),                # very dark compacted earth
+            (45, 27, 18, 255),                # very dark rough brown soil
+            (48, 45, 40, 255),                # dark rocky stepped ground
+            (65, 35, 18, 255),                # dark earth mounds
+            (38, 34, 28, 255),                # very dark gravel / obstacles
+            (52, 39, 24, 255),                # dark compacted dirt finish
+        ],
+        dtype=np.uint8,
+    )
+
+    def __init__(self, cfg, device="cpu"):
+        super().__init__(cfg, device)
+        vertices = self.terrain_mesh.vertices
+        y_min = float(np.min(vertices[:, 1]))
+        section_length = float(cfg.size[1])
+        columns = np.floor((vertices[:, 1] - y_min) / section_length).astype(np.int64)
+        columns = np.clip(columns, 0, len(self.SECTION_COLORS) - 1)
+        self.terrain_mesh.visual.vertex_colors = self.SECTION_COLORS[columns]
 
 @configclass
 class ExcavatorPpoEnvCfg(DirectRLEnvCfg):
@@ -90,6 +117,7 @@ class ExcavatorPpoEnvCfg(DirectRLEnvCfg):
     random_start_col_max = 4      # 初始列随机上界（包含），保留 col 5 作为终点区
 
     TRACK_TERRAINS_CFG = TerrainGeneratorCfg(
+        class_type=ColoredTrackTerrainGenerator,
         size=(track_width, track_section_length),  # 每段地形尺寸
         border_width=_border_width,
         num_rows=1,                    # 赛道数量
@@ -143,6 +171,7 @@ class ExcavatorPpoEnvCfg(DirectRLEnvCfg):
         prim_path="/World/ground",
         terrain_type="generator", #使用地形生成器而非导入预制地形
         terrain_generator=TRACK_TERRAINS_CFG,
+        visual_material=None,  # 使用生成器写入的自然地貌顶点颜色
         max_init_terrain_level=0,   # 不使用课程升降级
         collision_group=-1, 
         physics_material=sim_utils.RigidBodyMaterialCfg(

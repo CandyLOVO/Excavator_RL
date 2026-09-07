@@ -12,6 +12,10 @@ python scripts/rsl_rl/train.py --method ungated_joint --seed 0 --headless
 python scripts/rsl_rl/train.py --method sage --seed 0 --headless
 ```
 
+The primary ablation is the paired comparison between `ungated_joint`
+(`reward_gate = 1`) and `sage` (`reward_gate = g_`). See
+[`docs/ICRA_ABLATION_PROTOCOL.md`](docs/ICRA_ABLATION_PROTOCOL.md).
+
 Runs are stored below `logs/rsl_rl/icra_<method>/`. Each run contains periodic
 checkpoints plus `params/env.yaml`, `params/agent.yaml`,
 `params/run_manifest.json`, and (for a dirty worktree) `params/code.patch`.

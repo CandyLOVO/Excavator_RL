@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1000" viewBox="0 0 1800 1000">
+  <defs>
+    <style><![CDATA[
+      .title { font: 700 30px Arial, Helvetica, sans-serif; fill: #172033; }
+      .panel-title { font: 700 22px Arial, Helvetica, sans-serif; fill: #172033; }
+      .module-title { font: 700 21px Arial, Helvetica, sans-serif; fill: #172033; }
+      .body { font: 17px Arial, Helvetica, sans-serif; fill: #25324a; }
+      .small { font: 15px Arial, Helvetica, sans-serif; fill: #3f4b5f; }
+      .tiny { font: 13px Arial, Helvetica, sans-serif; fill: #4c586b; }
+      .math { font: italic 18px Georgia, 'Times New Roman', serif; fill: #172033; }
+      .white-title { font: 700 21px Arial, Helvetica, sans-serif; fill: #ffffff; }
+      .white-body { font: 16px Arial, Helvetica, sans-serif; fill: #ffffff; }
+      .box { fill: #ffffff; stroke: #455268; stroke-width: 2; }
+      .soft-blue { fill: #eef4fa; stroke: #285b88; stroke-width: 2; }
+      .soft-teal { fill: #ecf7f5; stroke: #24786f; stroke-width: 2; }
+      .soft-orange { fill: #fff4e8; stroke: #d36b24; stroke-width: 2; }
+      .soft-gray { fill: #f5f7fa; stroke: #667085; stroke-width: 2; }
+      .soft-green { fill: #eef7ed; stroke: #4f8050; stroke-width: 2; }
+      .divider { stroke: #c6ced9; stroke-width: 1.5; }
+      .runtime { fill: none; stroke: #285b88; stroke-width: 3; marker-end: url(#arrow-blue); }
+      .sensor { fill: none; stroke: #24786f; stroke-width: 3; marker-end: url(#arrow-teal); }
+      .reward { fill: none; stroke: #d36b24; stroke-width: 3; stroke-dasharray: 10 7; marker-end: url(#arrow-orange); }
+      .eval { fill: none; stroke: #455268; stroke-width: 3; marker-end: url(#arrow-gray); }
+      .thin-blue { fill: none; stroke: #285b88; stroke-width: 2; }
+      .thin-teal { fill: none; stroke: #24786f; stroke-width: 2; }
+      .label-blue { font: 700 14px Arial, Helvetica, sans-serif; fill: #285b88; }
+      .label-teal { font: 700 14px Arial, Helvetica, sans-serif; fill: #24786f; }
+      .label-orange { font: 700 14px Arial, Helvetica, sans-serif; fill: #bd5b1e; }
+      .pill { rx: 12; ry: 12; }
+    ]]></style>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#285b88"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#24786f"/>
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#d36b24"/>
+    </marker>
+    <marker id="arrow-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#455268"/>
+    </marker>
+    <clipPath id="terrain-clip"><rect x="65" y="147" width="390" height="93" rx="6"/></clipPath>
+  </defs>
+
+  <rect width="1800" height="1000" fill="#ffffff"/>
+
+  <!-- Main framework boundary -->
+  <rect x="28" y="28" width="1744" height="665" rx="14" fill="#fbfcfe" stroke="#aeb8c6" stroke-width="2"/>
+  <text x="52" y="68" class="panel-title">A  SAGE training and closed-loop execution</text>
+
+  <!-- Environment and simulator -->
+  <rect x="55" y="95" width="420" height="352" rx="12" class="soft-blue"/>
+  <text x="75" y="128" class="module-title">Composite terrain + physics</text>
+
+  <!-- Terrain strip: six consecutive stages -->
+  <g clip-path="url(#terrain-clip)">
+    <rect x="65" y="147" width="65" height="93" fill="#dbe7d1"/>
+    <path d="M65 207 L130 207 L130 240 L65 240 Z" fill="#8ba36f"/>
+    <rect x="130" y="147" width="65" height="93" fill="#e5dfc8"/>
+    <path d="M130 211 L142 196 L153 207 L166 186 L178 205 L195 195 L195 240 L130 240 Z" fill="#a49165"/>
+    <rect x="195" y="147" width="65" height="93" fill="#e4e8ee"/>
+    <path d="M195 220 L207 220 L207 205 L220 205 L220 188 L235 188 L235 205 L248 205 L248 220 L260 220 L260 240 L195 240 Z" fill="#7f8b99"/>
+    <rect x="260" y="147" width="65" height="93" fill="#e8dfd1"/>
+    <path d="M260 212 Q276 176 292 212 T325 212 L325 240 L260 240 Z" fill="#a48363"/>
+    <rect x="325" y="147" width="65" height="93" fill="#e7e2d8"/>
+    <path d="M325 218 L336 218 L336 191 L352 191 L352 211 L366 211 L366 181 L381 181 L381 218 L390 218 L390 240 L325 240 Z" fill="#897964"/>
+    <rect x="390" y="147" width="65" height="93" fill="#dbe7d1"/>
+    <path d="M390 207 L455 207 L455 240 L390 240 Z" fill="#8ba36f"/>
+    <g stroke="#ffffff" stroke-width="2" opacity="0.9">
+      <line x1="130" y1="147" x2="130" y2="240"/><line x1="195" y1="147" x2="195" y2="240"/>
+      <line x1="260" y1="147" x2="260" y2="240"/><line x1="325" y1="147" x2="325" y2="240"/>
+      <line x1="390" y1="147" x2="390" y2="240"/>
+    </g>
+  </g>
+  <g class="tiny" text-anchor="middle">
+    <text x="98" y="258">Flat</text><text x="163" y="258">Rough</text><text x="228" y="258">Stairs</text>
+    <text x="293" y="258">Wave</text><text x="358" y="258">Obstacles</text><text x="423" y="258">Finish</text>
+  </g>
+
+  <!-- Stylized excavator -->
+  <g transform="translate(86,278)">
+    <rect x="8" y="91" width="185" height="36" rx="18" fill="#34445b"/>
+    <circle cx="42" cy="109" r="13" fill="#d7dee8"/><circle cx="97" cy="109" r="13" fill="#d7dee8"/><circle cx="156" cy="109" r="13" fill="#d7dee8"/>
+    <rect x="52" y="60" width="100" height="35" rx="7" fill="#d28a20" stroke="#8b5c17" stroke-width="2"/>
+    <rect x="78" y="25" width="67" height="43" rx="5" fill="#e5a238" stroke="#8b5c17" stroke-width="2"/>
+    <polygon points="91,31 131,31 139,58 91,58" fill="#bed3df" stroke="#64798a" stroke-width="1.5"/>
+    <path d="M143 55 L218 22 L229 35 L164 72" fill="none" stroke="#d28a20" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M224 30 L276 67 L267 80 L216 44" fill="none" stroke="#d28a20" stroke-width="13" stroke-linecap="round"/>
+    <path d="M270 72 Q300 82 283 103 L254 94 Z" fill="#d28a20" stroke="#8b5c17" stroke-width="2"/>
+    <path d="M-8 130 Q80 117 198 130" fill="none" stroke="#88745a" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <text x="300" y="321" class="body">Isaac Sim / Isaac Lab</text>
+  <text x="300" y="346" class="small">PhysX, 120 Hz</text>
+  <text x="300" y="370" class="small">six virtual drive wheels</text>
+  <text x="300" y="394" class="small">bucket–ground contact</text>
+  <rect x="75" y="413" width="372" height="24" rx="12" fill="#285b88"/>
+  <text x="261" y="430" text-anchor="middle" class="white-body">Randomized continuous 120 m track</text>
+
+  <!-- Observation module -->
+  <path d="M475 267 L525 267" class="sensor"/>
+  <text x="500" y="250" text-anchor="middle" class="label-teal">sensing</text>
+  <rect x="530" y="95" width="365" height="352" rx="12" class="soft-teal"/>
+  <text x="550" y="128" class="module-title">261-D policy observation</text>
+  <rect x="550" y="148" width="325" height="183" rx="8" fill="#ffffff" stroke="#24786f" stroke-width="1.5"/>
+  <text x="570" y="175" class="body" font-weight="700">40-D state and interaction features</text>
+  <text x="570" y="202" class="small">Base velocity (6) + projected gravity (3)</text>
+  <text x="570" y="225" class="small">Speed command (1) + heading error (2)</text>
+  <text x="570" y="248" class="small">Upper-joint state (8) + wheel speed (6)</text>
+  <text x="570" y="271" class="small">Previous action (6) + torque proxy (3)</text>
+  <text x="570" y="294" class="small">Contact (1) + deficit (1) + bucket pose (3)</text>
+  <rect x="550" y="345" width="325" height="79" rx="8" fill="#ffffff" stroke="#24786f" stroke-width="1.5"/>
+  <g transform="translate(570,363)" fill="#a9d6ce">
+    <rect x="0" y="0" width="115" height="43" rx="3" fill="#d6ece8"/>
+    <g stroke="#78b7aa" stroke-width="1">
+      <path d="M0 10.75 H115 M0 21.5 H115 M0 32.25 H115"/>
+      <path d="M14.4 0 V43 M28.8 0 V43 M43.2 0 V43 M57.6 0 V43 M72 0 V43 M86.4 0 V43 M100.8 0 V43"/>
+    </g>
+  </g>
+  <text x="705" y="376" class="body" font-weight="700">221-D local height scan</text>
+  <text x="705" y="402" class="small">17 × 13 rays, 8 m × 6 m</text>
+
+  <!-- PPO -->
+  <path d="M895 267 L945 267" class="runtime"/>
+  <text x="920" y="250" text-anchor="middle" class="label-blue">o<tspan baseline-shift="sub" font-size="11">t</tspan></text>
+  <rect x="950" y="148" width="270" height="238" rx="12" fill="#285b88" stroke="#1e486e" stroke-width="2"/>
+  <text x="1085" y="185" text-anchor="middle" class="white-title">Single joint policy</text>
+  <text x="1085" y="217" text-anchor="middle" class="white-body">PPO actor–critic</text>
+  <rect x="985" y="242" width="200" height="46" rx="7" fill="#ffffff" opacity="0.16" stroke="#ffffff" stroke-width="1.5"/>
+  <text x="1085" y="271" text-anchor="middle" class="white-body">MLP: 256–128–64, ELU</text>
+  <text x="1085" y="319" text-anchor="middle" class="white-body">π(a<tspan baseline-shift="sub" font-size="12">t</tspan> | o<tspan baseline-shift="sub" font-size="12">t</tspan>)</text>
+  <text x="1085" y="350" text-anchor="middle" class="white-body">action update: 60 Hz</text>
+
+  <!-- Action module -->
+  <path d="M1220 267 L1267 267" class="runtime"/>
+  <text x="1244" y="250" text-anchor="middle" class="label-blue">a<tspan baseline-shift="sub" font-size="11">t</tspan></text>
+  <rect x="1272" y="95" width="465" height="352" rx="12" class="soft-blue"/>
+  <text x="1292" y="128" class="module-title">6-D coordinated action</text>
+  <rect x="1292" y="148" width="425" height="74" rx="8" fill="#ffffff" stroke="#285b88" stroke-width="1.5"/>
+  <text x="1505" y="177" text-anchor="middle" class="math">a<tspan baseline-shift="sub" font-size="13">t</tspan> = [ω<tspan baseline-shift="sub" font-size="13">L</tspan>, ω<tspan baseline-shift="sub" font-size="13">R</tspan>, Δq<tspan baseline-shift="sub" font-size="13">boom</tspan>, Δq<tspan baseline-shift="sub" font-size="13">stick</tspan>, Δq<tspan baseline-shift="sub" font-size="13">bucket</tspan>, Δq<tspan baseline-shift="sub" font-size="13">yaw</tspan>]</text>
+  <text x="1505" y="206" text-anchor="middle" class="small">normalized and clipped to [−1, 1]</text>
+  <g transform="translate(1302,243)">
+    <rect x="0" y="0" width="176" height="78" rx="8" fill="#ffffff" stroke="#285b88" stroke-width="1.5"/>
+    <circle cx="34" cy="39" r="22" fill="#455268"/><circle cx="142" cy="39" r="22" fill="#455268"/>
+    <path d="M34 25 V53 M27 46 L34 53 L41 46 M142 25 V53 M135 46 L142 53 L149 46" fill="none" stroke="#ffffff" stroke-width="3"/>
+    <text x="88" y="98" text-anchor="middle" class="small">wheel velocity targets</text>
+    <rect x="215" y="0" width="200" height="78" rx="8" fill="#ffffff" stroke="#285b88" stroke-width="1.5"/>
+    <path d="M241 55 L278 28 L319 48 L351 25 L389 51" fill="none" stroke="#d28a20" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="241" cy="55" r="7" fill="#285b88"/><circle cx="278" cy="28" r="7" fill="#285b88"/><circle cx="319" cy="48" r="7" fill="#285b88"/><circle cx="351" cy="25" r="7" fill="#285b88"/>
+    <text x="315" y="98" text-anchor="middle" class="small">incremental position targets</text>
+  </g>
+  <text x="1505" y="385" text-anchor="middle" class="body">Chassis + upper yaw + boom + stick + bucket</text>
+  <text x="1505" y="414" text-anchor="middle" class="small">continuous closed-loop coordination</text>
+
+  <!-- Control feedback loop -->
+  <path d="M1505 447 L1505 468 L265 468 L265 447" class="runtime"/>
+  <rect x="759" y="455" width="242" height="27" rx="13" fill="#ffffff"/>
+  <text x="880" y="474" text-anchor="middle" class="label-blue">joint commands to simulator</text>
+
+  <!-- HSE -->
+  <rect x="55" y="510" width="480" height="150" rx="12" class="soft-orange"/>
+  <text x="75" y="542" class="module-title">HSE: when to engage</text>
+  <text x="75" y="570" class="small">commanded / actual forward velocity · mean wheel speed</text>
+  <text x="75" y="594" class="small">heading alignment · temporal persistence</text>
+  <rect x="75" y="611" width="437" height="32" rx="16" fill="#d36b24"/>
+  <text x="294" y="633" text-anchor="middle" class="white-body">continuous struggle gate  g<tspan baseline-shift="sub" font-size="12">t</tspan> ∈ [0, 1]</text>
+
+  <!-- Environment signals to HSE -->
+  <path d="M210 447 L210 489 L170 489 L170 510" class="sensor"/>
+  <text x="232" y="501" class="label-teal">motion / heading</text>
+
+  <!-- OCSR -->
+  <rect x="580" y="510" width="625" height="150" rx="12" class="soft-orange"/>
+  <text x="600" y="542" class="module-title">OCSR: which contact is effective</text>
+  <g transform="translate(600,561)">
+    <rect x="0" y="0" width="86" height="35" class="pill" fill="#f2c39f"/><text x="43" y="23" text-anchor="middle" class="small">gate g<tspan baseline-shift="sub" font-size="10">t</tspan></text>
+    <text x="96" y="24" class="module-title">×</text>
+    <rect x="116" y="0" width="105" height="35" class="pill" fill="#f2c39f"/><text x="168" y="23" text-anchor="middle" class="small">contact c<tspan baseline-shift="sub" font-size="10">t</tspan></text>
+    <text x="232" y="24" class="module-title">×</text>
+    <rect x="252" y="0" width="130" height="35" class="pill" fill="#f2c39f"/><text x="317" y="23" text-anchor="middle" class="small">alignment</text>
+    <text x="393" y="24" class="module-title">×</text>
+    <rect x="413" y="0" width="188" height="35" class="pill" fill="#f2c39f"/><text x="507" y="23" text-anchor="middle" class="small">lift or forward motion</text>
+  </g>
+  <text x="600" y="626" class="body">Outcome-coupled support / lift / forward rewards</text>
+  <text x="600" y="649" class="tiny">Contact alone is insufficient; it must produce a measurable physical outcome.</text>
+  <path d="M535 627 L580 627" class="reward"/>
+
+  <!-- Contact/outcome signals from simulator to OCSR -->
+  <path d="M390 447 L390 489 L1010 489 L1010 510" class="sensor"/>
+  <text x="675" y="501" text-anchor="middle" class="label-teal">bucket force · alignment · lift · goal-directed motion</text>
+
+  <!-- Reward composition -->
+  <rect x="1250" y="510" width="487" height="150" rx="12" class="soft-orange"/>
+  <text x="1270" y="542" class="module-title">Learning objective</text>
+  <text x="1270" y="574" class="body">Task reward: progress · heading · goal</text>
+  <text x="1270" y="600" class="body">+ OCSR auxiliary reward</text>
+  <text x="1270" y="626" class="body">+ regularization: stability · drag · effort · smoothness</text>
+  <path d="M1205 585 L1250 585" class="reward"/>
+  <path d="M1493 510 L1493 414 L1178 414 L1178 386" class="reward"/>
+  <rect x="1294" y="397" width="183" height="25" rx="12" fill="#ffffff"/>
+  <text x="1386" y="415" text-anchor="middle" class="label-orange">training only</text>
+
+  <!-- Legend -->
+  <g transform="translate(1228,680)">
+    <path d="M0 0 H58" class="runtime"/><text x="70" y="6" class="tiny">runtime data / control</text>
+    <path d="M248 0 H306" class="reward"/><text x="318" y="6" class="tiny">reward feedback</text>
+  </g>
+
+  <!-- Evaluation panel -->
+  <rect x="28" y="718" width="1744" height="254" rx="14" fill="#f7f8fa" stroke="#aeb8c6" stroke-width="2"/>
+  <text x="52" y="759" class="panel-title">B  Frozen-policy paired evaluation</text>
+
+  <rect x="55" y="784" width="410" height="158" rx="12" class="soft-gray"/>
+  <text x="75" y="817" class="module-title">Frozen checkpoints</text>
+  <rect x="75" y="837" width="112" height="42" rx="8" fill="#ffffff" stroke="#667085" stroke-width="1.5"/>
+  <text x="131" y="856" text-anchor="middle" class="small">Chassis-only</text><text x="131" y="873" text-anchor="middle" class="tiny">2-D action</text>
+  <rect x="197" y="837" width="123" height="42" rx="8" fill="#ffffff" stroke="#667085" stroke-width="1.5"/>
+  <text x="259" y="856" text-anchor="middle" class="small">Ungated Joint</text><text x="259" y="873" text-anchor="middle" class="tiny">6-D, gate = 1</text>
+  <rect x="330" y="837" width="112" height="42" rx="8" fill="#eef4fa" stroke="#285b88" stroke-width="2"/>
+  <text x="386" y="856" text-anchor="middle" class="small" font-weight="700">SAGE</text><text x="386" y="873" text-anchor="middle" class="tiny">6-D, gate = g<tspan baseline-shift="sub" font-size="9">t</tspan></text>
+  <text x="75" y="910" class="small">Same robot, observation, network, budget, and horizon</text>
+
+  <rect x="505" y="784" width="360" height="158" rx="12" class="soft-green"/>
+  <text x="525" y="817" class="module-title">Identical seeded scenarios</text>
+  <text x="525" y="848" class="small">terrain · initial position / yaw</text>
+  <text x="525" y="874" class="small">heading · forward-speed command</text>
+  <text x="525" y="910" class="small">100 shared scenes per test seed</text>
+
+  <path d="M465 863 L490 863" class="eval"/>
+  <path d="M865 863 L908 863" class="eval"/>
+
+  <rect x="913" y="784" width="350" height="158" rx="12" class="soft-blue"/>
+  <text x="933" y="817" class="module-title">Paired deterministic rollout</text>
+  <text x="933" y="848" class="small">policy mean action</text>
+  <text x="933" y="874" class="small">first complete episode / environment</text>
+  <text x="933" y="900" class="small">mutually exclusive, auditable outcomes</text>
+  <rect x="933" y="914" width="307" height="18" rx="9" fill="#285b88"/>
+
+  <path d="M1263 863 L1306 863" class="eval"/>
+  <rect x="1311" y="784" width="426" height="158" rx="12" class="soft-teal"/>
+  <text x="1331" y="817" class="module-title">Reported metrics</text>
+  <g class="small">
+    <text x="1331" y="850">• completion &amp; maximum passage distance</text>
+    <text x="1331" y="875">• terrain-stage passage rates</text>
+    <text x="1331" y="900">• roll RMS &amp; tilt failure</text>
+    <text x="1331" y="925">• contact efficiency &amp; struggle recovery</text>
+  </g>
+</svg>

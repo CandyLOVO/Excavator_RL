@@ -1,0 +1,709 @@
+{
+  "method": "sage",
+  "checkpoint": "/home/ahaoi/rl_projects/excavator_ppo/logs/rsl_rl/icra_sage/2026-09-05_12-10-23_seed42_7fd87f8/model_1499.pt",
+  "checkpoint_sha256": "d7ba87d1eb63c1a836dcf8fc73c74f668d6953c6a27bab534d646efb972a4a99",
+  "train_seed": 42,
+  "test_seed": 42,
+  "episodes": 100,
+  "valid_episodes": 77,
+  "horizon_s": 130.0,
+  "success_world_y_m": 40.0,
+  "deterministic_mean_actions": true,
+  "scenario_protocol": "rowwise_cpu_generator_v1",
+  "terrain_seed": 42,
+  "settling_time_s": 1.0,
+  "landing_stability_required_s": 0.25,
+  "tilt_hold_time_s": 0.5,
+  "contact_force_threshold_n": 50.0,
+  "struggling_threshold": 0.5,
+  "edge_support_unavailable_protocol": {
+    "edge_margin_m": 3.0,
+    "continuous_hold_time_s": 3.0,
+    "max_goal_direction_speed_mps": 0.1,
+    "bucket_drop_below_root_m": 0.35,
+    "requires": "root near lateral edge; lowered bucket outside terrain; no vertical bucket support; no goal progress"
+  },
+  "outcome_counts": {
+    "success": 59,
+    "policy_tilt_failure": 3,
+    "timeout_incomplete": 15,
+    "invalid_edge_fall": 23
+  },
+  "completion_rate": 0.7662337662337663,
+  "all_episode_success_rate": 0.59,
+  "average_passage_distance_m_valid": 83.47269623697578,
+  "average_passage_distance_m_all": 72.23951136469842,
+  "timeout_incomplete_rate": 0.19480519480519481,
+  "policy_tilt_failure_rate": 0.03896103896103896,
+  "invalid_edge_fall_count": 23,
+  "invalid_exclusion_reason_counts": {
+    "initial_settling_unstable": 0,
+    "lateral_terrain_edge_exit": 22,
+    "rear_terrain_edge_exit": 0,
+    "terrain_void_fall": 0,
+    "nonfinite_simulation_state": 0,
+    "edge_support_unavailable": 1
+  },
+  "diagnostic_metrics": {
+    "all_episodes": {
+      "max_forward_progress_m": {
+        "count": 100,
+        "mean": 72.23951136469842,
+        "median": 85.87148666381836,
+        "std": 27.262843849502296,
+        "min": 4.3935546875,
+        "max": 95.96624374389648,
+        "p95": 95.32392749786378
+      },
+      "net_forward_progress_m": {
+        "count": 100,
+        "mean": 72.16572878658772,
+        "median": 85.5672492980957,
+        "std": 27.310215599604582,
+        "min": 4.3935546875,
+        "max": 95.96624374389648,
+        "p95": 95.32392749786378
+      },
+      "path_length_xy_m": {
+        "count": 100,
+        "mean": 80.82030049324035,
+        "median": 93.16891479492188,
+        "std": 27.263579515156472,
+        "min": 6.924840927124023,
+        "max": 124.41584777832031,
+        "p95": 102.33110008239746
+      },
+      "roll_rms_deg": {
+        "count": 100,
+        "mean": 4.078582927457216,
+        "median": 3.262614880654072,
+        "std": 3.194146265866793,
+        "min": 0.36151481577534045,
+        "max": 21.442922984127932,
+        "p95": 8.934686395754838
+      },
+      "episode_length_s": {
+        "count": 100,
+        "mean": 87.50716666666668,
+        "median": 89.03333333333333,
+        "std": 32.02758327294701,
+        "min": 4.8,
+        "max": 129.98333333333332,
+        "p95": 129.98333333333332
+      }
+    },
+    "valid_episodes": {
+      "max_forward_progress_m": {
+        "count": 77,
+        "mean": 83.47269623697578,
+        "median": 88.15192413330078,
+        "std": 15.418262810673196,
+        "min": 28.638837814331055,
+        "max": 95.96624374389648,
+        "p95": 95.41954956054688
+      },
+      "net_forward_progress_m": {
+        "count": 77,
+        "mean": 83.39756561254526,
+        "median": 88.15192413330078,
+        "std": 15.520215962144471,
+        "min": 28.53482437133789,
+        "max": 95.96624374389648,
+        "p95": 95.41954956054688
+      },
+      "path_length_xy_m": {
+        "count": 77,
+        "mean": 91.54137480104124,
+        "median": 95.25390625,
+        "std": 15.267946442261252,
+        "min": 32.853763580322266,
+        "max": 124.41584777832031,
+        "p95": 103.15994262695312
+      },
+      "roll_rms_deg": {
+        "count": 77,
+        "mean": 4.360121189540343,
+        "median": 3.3247102648327735,
+        "std": 3.358797314664046,
+        "min": 0.3953818552075991,
+        "max": 21.442922984127932,
+        "p95": 9.971521576858013
+      },
+      "episode_length_s": {
+        "count": 77,
+        "mean": 98.55411255411255,
+        "median": 93.96666666666667,
+        "std": 20.167845329915654,
+        "min": 51.78333333333333,
+        "max": 129.98333333333332,
+        "p95": 129.98333333333332
+      }
+    },
+    "by_outcome": {
+      "success": {
+        "max_forward_progress_m": {
+          "count": 59,
+          "mean": 90.15063133886305,
+          "median": 90.10844421386719,
+          "std": 3.5479245845571588,
+          "min": 84.08698654174805,
+          "max": 95.96624374389648,
+          "p95": 95.45384864807129
+        },
+        "net_forward_progress_m": {
+          "count": 59,
+          "mean": 90.15063133886305,
+          "median": 90.10844421386719,
+          "std": 3.5479245845571588,
+          "min": 84.08698654174805,
+          "max": 95.96624374389648,
+          "p95": 95.45384864807129
+        },
+        "path_length_xy_m": {
+          "count": 59,
+          "mean": 96.55899228888043,
+          "median": 97.03670501708984,
+          "std": 3.827624427296891,
+          "min": 88.74994659423828,
+          "max": 104.07398223876953,
+          "p95": 102.37285537719725
+        },
+        "roll_rms_deg": {
+          "count": 59,
+          "mean": 3.5399303739269943,
+          "median": 3.2268357884606065,
+          "std": 1.3631036684929458,
+          "min": 1.1012597878548938,
+          "max": 8.205201018811051,
+          "p95": 6.5552117731322435
+        },
+        "episode_length_s": {
+          "count": 59,
+          "mean": 92.12514124293786,
+          "median": 89.1,
+          "std": 13.065617885992316,
+          "min": 74.45,
+          "max": 127.35,
+          "p95": 114.43499999999997
+        }
+      },
+      "policy_tilt_failure": {
+        "max_forward_progress_m": {
+          "count": 3,
+          "mean": 35.55379472176234,
+          "median": 33.817134857177734,
+          "std": 6.472585503148833,
+          "min": 28.638837814331055,
+          "max": 44.20541149377823,
+          "p95": 43.16658383011818
+        },
+        "net_forward_progress_m": {
+          "count": 3,
+          "mean": 34.58901103337606,
+          "median": 33.67299842834473,
+          "std": 5.356489305942631,
+          "min": 28.53482437133789,
+          "max": 41.55921030044556,
+          "p95": 40.770589113235474
+        },
+        "path_length_xy_m": {
+          "count": 3,
+          "mean": 46.890271504720054,
+          "median": 49.66801071166992,
+          "std": 10.511886333202241,
+          "min": 32.853763580322266,
+          "max": 58.14904022216797,
+          "p95": 57.300937271118165
+        },
+        "roll_rms_deg": {
+          "count": 3,
+          "mean": 13.628407647476749,
+          "median": 16.610232882169168,
+          "std": 7.884983648460004,
+          "min": 2.832067076133148,
+          "max": 21.442922984127932,
+          "p95": 20.959653973932053
+        },
+        "episode_length_s": {
+          "count": 3,
+          "mean": 67.84444444444445,
+          "median": 56.18333333333333,
+          "std": 19.684701398187435,
+          "min": 51.78333333333333,
+          "max": 95.56666666666666,
+          "p95": 91.62833333333333
+        }
+      },
+      "timeout_incomplete": {
+        "max_forward_progress_m": {
+          "count": 15,
+          "mean": 66.78993180592855,
+          "median": 73.05097579956055,
+          "std": 15.794132438458073,
+          "min": 36.148019790649414,
+          "max": 86.51253128051758,
+          "p95": 81.94083518981932
+        },
+        "net_forward_progress_m": {
+          "count": 15,
+          "mean": 66.59721800486247,
+          "median": 72.95036315917969,
+          "std": 15.59391456689212,
+          "min": 36.14779090881348,
+          "max": 84.1141242980957,
+          "p95": 81.22131309509277
+        },
+        "path_length_xy_m": {
+          "count": 15,
+          "mean": 80.73563334147136,
+          "median": 84.82112884521484,
+          "std": 22.41362235461397,
+          "min": 38.336151123046875,
+          "max": 124.41584777832031,
+          "p95": 110.50205001831053
+        },
+        "roll_rms_deg": {
+          "count": 15,
+          "mean": 5.7325477726989025,
+          "median": 5.368013435234509,
+          "std": 4.056979660257686,
+          "min": 0.3953818552075991,
+          "max": 15.70829786453252,
+          "p95": 12.028429971822218
+        },
+        "episode_length_s": {
+          "count": 15,
+          "mean": 129.98333333333332,
+          "median": 129.98333333333332,
+          "std": 0.0,
+          "min": 129.98333333333332,
+          "max": 129.98333333333332,
+          "p95": 129.98333333333332
+        }
+      },
+      "invalid_edge_fall": {
+        "max_forward_progress_m": {
+          "count": 23,
+          "mean": 34.632762009682864,
+          "median": 29.66397762298584,
+          "std": 24.474699374255042,
+          "min": 4.3935546875,
+          "max": 75.42817306518555,
+          "p95": 75.16076335906982
+        },
+        "net_forward_progress_m": {
+          "count": 23,
+          "mean": 34.5634924562081,
+          "median": 28.24343490600586,
+          "std": 24.49758849170348,
+          "min": 4.3935546875,
+          "max": 75.4251480102539,
+          "p95": 75.16076335906982
+        },
+        "path_length_xy_m": {
+          "count": 23,
+          "mean": 44.928008245385215,
+          "median": 42.07980728149414,
+          "std": 27.89763824495023,
+          "min": 6.924840927124023,
+          "max": 87.49571228027344,
+          "p95": 84.71740188598633
+        },
+        "roll_rms_deg": {
+          "count": 23,
+          "mean": 3.136041789178918,
+          "median": 2.640156262815538,
+          "std": 2.3316713868814283,
+          "min": 0.36151481577534045,
+          "max": 8.886429572476137,
+          "p95": 8.028754180661174
+        },
+        "episode_length_s": {
+          "count": 23,
+          "mean": 50.52391304347826,
+          "median": 39.766666666666666,
+          "std": 36.357091297113435,
+          "min": 4.8,
+          "max": 124.25,
+          "p95": 116.13999999999999
+        }
+      }
+    }
+  },
+  "stage_metrics_valid_episodes": {
+    "flat_start": {
+      "entered_count": 77,
+      "entered_rate": 1.0,
+      "passed_count": 77,
+      "passed_rate": 1.0,
+      "first_enter_time_s": {
+        "count": 77,
+        "mean": 0.0,
+        "median": 0.0,
+        "std": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "first_pass_time_s": {
+        "count": 77,
+        "mean": 9.616234283942681,
+        "median": 9.283333778381348,
+        "std": 3.3651877894337874,
+        "min": 4.900000095367432,
+        "max": 21.01666831970215,
+        "p95": 15.500000572204591
+      },
+      "traversal_time_s": {
+        "count": 77,
+        "mean": 9.616234283942681,
+        "median": 9.283333778381348,
+        "std": 3.3651877894337874,
+        "min": 4.900000095367432,
+        "max": 21.01666831970215,
+        "p95": 15.500000572204591
+      },
+      "residence_time_s": {
+        "count": 77,
+        "mean": 9.629004329004328,
+        "median": 9.266666666666666,
+        "std": 3.4729727469820375,
+        "min": 4.883333333333333,
+        "max": 23.266666666666666,
+        "p95": 15.483333333333333
+      },
+      "terminal_count": 0,
+      "furthest_reached_count": 0
+    },
+    "random_rough": {
+      "entered_count": 77,
+      "entered_rate": 1.0,
+      "passed_count": 76,
+      "passed_rate": 0.987012987012987,
+      "first_enter_time_s": {
+        "count": 77,
+        "mean": 9.616234283942681,
+        "median": 9.283333778381348,
+        "std": 3.3651877894337874,
+        "min": 4.900000095367432,
+        "max": 21.01666831970215,
+        "p95": 15.500000572204591
+      },
+      "first_pass_time_s": {
+        "count": 76,
+        "mean": 29.905264678754303,
+        "median": 27.55000114440918,
+        "std": 6.024084142305196,
+        "min": 22.850000381469727,
+        "max": 50.01667022705078,
+        "p95": 41.90000343322754
+      },
+      "traversal_time_s": {
+        "count": 76,
+        "mean": 20.390571180142853,
+        "median": 19.14166784286499,
+        "std": 4.186136742795526,
+        "min": 16.21666717529297,
+        "max": 43.816669940948486,
+        "p95": 27.31666910648346
+      },
+      "residence_time_s": {
+        "count": 77,
+        "mean": 20.614718614718615,
+        "median": 19.166666666666668,
+        "std": 4.4761255197209415,
+        "min": 16.216666666666665,
+        "max": 43.81666666666666,
+        "p95": 27.980000000000004
+      },
+      "terminal_count": 1,
+      "furthest_reached_count": 1
+    },
+    "pyramid_stairs": {
+      "entered_count": 76,
+      "entered_rate": 0.987012987012987,
+      "passed_count": 71,
+      "passed_rate": 0.922077922077922,
+      "first_enter_time_s": {
+        "count": 76,
+        "mean": 29.905264678754303,
+        "median": 27.55000114440918,
+        "std": 6.024084142305196,
+        "min": 22.850000381469727,
+        "max": 50.01667022705078,
+        "p95": 41.90000343322754
+      },
+      "first_pass_time_s": {
+        "count": 71,
+        "mean": 56.12159900933924,
+        "median": 51.06666946411133,
+        "std": 15.38851285572803,
+        "min": 40.71666717529297,
+        "max": 120.38333892822266,
+        "p95": 88.44166946411133
+      },
+      "traversal_time_s": {
+        "count": 71,
+        "mean": 26.63685575673278,
+        "median": 22.066669464111328,
+        "std": 13.052479555633752,
+        "min": 15.75,
+        "max": 82.76667404174805,
+        "p95": 53.55833339691162
+      },
+      "residence_time_s": {
+        "count": 76,
+        "mean": 29.5984649122807,
+        "median": 22.333333333333336,
+        "std": 19.36387412636008,
+        "min": 6.183333333333334,
+        "max": 102.96666666666667,
+        "p95": 79.45416666666667
+      },
+      "terminal_count": 5,
+      "furthest_reached_count": 5
+    },
+    "wave": {
+      "entered_count": 71,
+      "entered_rate": 0.922077922077922,
+      "passed_count": 69,
+      "passed_rate": 0.8961038961038961,
+      "first_enter_time_s": {
+        "count": 71,
+        "mean": 56.12159900933924,
+        "median": 51.06666946411133,
+        "std": 15.38851285572803,
+        "min": 40.71666717529297,
+        "max": 120.38333892822266,
+        "p95": 88.44166946411133
+      },
+      "first_pass_time_s": {
+        "count": 69,
+        "mean": 70.18382036513177,
+        "median": 66.28334045410156,
+        "std": 13.18423230383962,
+        "min": 54.900001525878906,
+        "max": 123.4666748046875,
+        "p95": 93.13333740234374
+      },
+      "traversal_time_s": {
+        "count": 69,
+        "mean": 15.592996403790902,
+        "median": 14.916664123535156,
+        "std": 2.3321895869558547,
+        "min": 12.566669464111328,
+        "max": 22.800003051757812,
+        "p95": 20.643334960937498
+      },
+      "residence_time_s": {
+        "count": 71,
+        "mean": 15.728638497652582,
+        "median": 14.916666666666666,
+        "std": 3.1206417911328557,
+        "min": 9.616666666666667,
+        "max": 32.516666666666666,
+        "p95": 20.858333333333334
+      },
+      "terminal_count": 2,
+      "furthest_reached_count": 2
+    },
+    "discrete_obstacles": {
+      "entered_count": 69,
+      "entered_rate": 0.8961038961038961,
+      "passed_count": 59,
+      "passed_rate": 0.7662337662337663,
+      "first_enter_time_s": {
+        "count": 69,
+        "mean": 70.18382036513177,
+        "median": 66.28334045410156,
+        "std": 13.18423230383962,
+        "min": 54.900001525878906,
+        "max": 123.4666748046875,
+        "p95": 93.13333740234374
+      },
+      "first_pass_time_s": {
+        "count": 59,
+        "mean": 92.12514625161381,
+        "median": 89.10000610351562,
+        "std": 13.065618548335033,
+        "min": 74.45000457763672,
+        "max": 127.35000610351562,
+        "p95": 114.4350044250488
+      },
+      "traversal_time_s": {
+        "count": 59,
+        "mean": 24.204521114543333,
+        "median": 20.333328247070312,
+        "std": 10.52903230493878,
+        "min": 14.400001525878906,
+        "max": 61.96666717529297,
+        "p95": 46.27666854858394
+      },
+      "residence_time_s": {
+        "count": 69,
+        "mean": 27.430434782608696,
+        "median": 21.4,
+        "std": 15.059701095089634,
+        "min": 6.533333333333333,
+        "max": 71.53333333333333,
+        "p95": 60.73999999999998
+      },
+      "terminal_count": 10,
+      "furthest_reached_count": 10
+    },
+    "flat_end": {
+      "entered_count": 59,
+      "entered_rate": 0.7662337662337663,
+      "passed_count": 59,
+      "passed_rate": 0.7662337662337663,
+      "first_enter_time_s": {
+        "count": 59,
+        "mean": 92.12514625161381,
+        "median": 89.10000610351562,
+        "std": 13.065618548335033,
+        "min": 74.45000457763672,
+        "max": 127.35000610351562,
+        "p95": 114.4350044250488
+      },
+      "first_pass_time_s": {
+        "count": 59,
+        "mean": 92.12514625161381,
+        "median": 89.10000610351562,
+        "std": 13.065618548335033,
+        "min": 74.45000457763672,
+        "max": 127.35000610351562,
+        "p95": 114.4350044250488
+      },
+      "traversal_time_s": {
+        "count": 59,
+        "mean": 0.0,
+        "median": 0.0,
+        "std": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "residence_time_s": {
+        "count": 59,
+        "mean": 0.016666666666666666,
+        "median": 0.016666666666666666,
+        "std": 0.0,
+        "min": 0.016666666666666666,
+        "max": 0.016666666666666666,
+        "p95": 0.016666666666666666
+      },
+      "terminal_count": 59,
+      "furthest_reached_count": 59
+    }
+  },
+  "terminal_stage_counts_by_outcome": {
+    "success": {
+      "flat_start": 0,
+      "random_rough": 0,
+      "pyramid_stairs": 0,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 59,
+      "outside_track": 0
+    },
+    "policy_tilt_failure": {
+      "flat_start": 0,
+      "random_rough": 1,
+      "pyramid_stairs": 2,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 0,
+      "outside_track": 0
+    },
+    "timeout_incomplete": {
+      "flat_start": 0,
+      "random_rough": 0,
+      "pyramid_stairs": 3,
+      "wave": 2,
+      "discrete_obstacles": 10,
+      "flat_end": 0,
+      "outside_track": 0
+    },
+    "invalid_edge_fall": {
+      "flat_start": 6,
+      "random_rough": 5,
+      "pyramid_stairs": 5,
+      "wave": 3,
+      "discrete_obstacles": 4,
+      "flat_end": 0,
+      "outside_track": 0
+    }
+  },
+  "furthest_stage_counts_by_outcome": {
+    "success": {
+      "flat_start": 0,
+      "random_rough": 0,
+      "pyramid_stairs": 0,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 59,
+      "before_track": 0
+    },
+    "policy_tilt_failure": {
+      "flat_start": 0,
+      "random_rough": 1,
+      "pyramid_stairs": 2,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 0,
+      "before_track": 0
+    },
+    "timeout_incomplete": {
+      "flat_start": 0,
+      "random_rough": 0,
+      "pyramid_stairs": 3,
+      "wave": 2,
+      "discrete_obstacles": 10,
+      "flat_end": 0,
+      "before_track": 0
+    },
+    "invalid_edge_fall": {
+      "flat_start": 5,
+      "random_rough": 6,
+      "pyramid_stairs": 5,
+      "wave": 3,
+      "discrete_obstacles": 4,
+      "flat_end": 0,
+      "before_track": 0
+    }
+  },
+  "denominator_exclusion_policy": {
+    "excluded": [
+      "initial_settling_unstable",
+      "lateral_terrain_edge_exit",
+      "rear_terrain_edge_exit",
+      "terrain_void_fall",
+      "nonfinite_simulation_state",
+      "edge_support_unavailable"
+    ],
+    "not_excluded": [
+      "slow_or_incorrect_initial_turn",
+      "tactical_reverse_without_timely_recovery",
+      "obstacle_traversal_failure_or_stall",
+      "persistent_off-heading_motion",
+      "policy_tilt_failure",
+      "timeout_incomplete"
+    ]
+  },
+  "metric_definitions": {
+    "completion_rate": "success / (episodes - invalid_edge_fall)",
+    "all_episode_success_rate": "success / episodes, with no denominator exclusions",
+    "timeout_incomplete_rate": "timeout_incomplete / valid_episodes",
+    "policy_tilt_failure_rate": "policy_tilt_failure / valid_episodes",
+    "non_struggling_contact_rate": "bucket-contact steps while g_ < struggling_threshold / steps with g_ < struggling_threshold",
+    "effective_contact_rate": "contact steps with g_ >= struggling_threshold and forward>0.05m/s or lift>0.05m/s / all contact steps",
+    "struggling_recovery_rate": "struggle events later reaching g_ < 0.1 with forward speed > 0.1m/s / struggle events",
+    "max_forward_progress_m": "furthest world-y reached minus post-settling initial world-y",
+    "net_forward_progress_m": "terminal world-y minus post-settling initial world-y",
+    "path_length_xy_m": "accumulated planar root displacement during policy control",
+    "roll_rms_deg": "root roll RMS over policy-control samples: sqrt(mean(roll_rad^2)), converted to degrees",
+    "stage_traversal_time_s": "first passage time minus first entry time; NaN if not passed",
+    "stage_residence_time_s": "total measured time whose root position lies within the stage"
+  },
+  "csv": "/home/ahaoi/rl_projects/excavator_ppo/results/7fd87f8/seed42/evaluation_sage_train42_test42.csv"
+}

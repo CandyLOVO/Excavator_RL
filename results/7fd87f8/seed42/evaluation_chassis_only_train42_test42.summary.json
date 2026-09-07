@@ -1,0 +1,709 @@
+{
+  "method": "chassis_only",
+  "checkpoint": "/home/ahaoi/rl_projects/excavator_ppo/logs/rsl_rl/icra_chassis_only/2026-09-05_15-02-58_seed42_7fd87f8_chassis_only/model_1499.pt",
+  "checkpoint_sha256": "ff4dc450e7d0535a49a7d053e233ae127be60951ed5505a17c29c9b5db020021",
+  "train_seed": 42,
+  "test_seed": 42,
+  "episodes": 100,
+  "valid_episodes": 70,
+  "horizon_s": 130.0,
+  "success_world_y_m": 40.0,
+  "deterministic_mean_actions": true,
+  "scenario_protocol": "rowwise_cpu_generator_v1",
+  "terrain_seed": 42,
+  "settling_time_s": 1.0,
+  "landing_stability_required_s": 0.25,
+  "tilt_hold_time_s": 0.5,
+  "contact_force_threshold_n": 50.0,
+  "struggling_threshold": 0.5,
+  "edge_support_unavailable_protocol": {
+    "edge_margin_m": 3.0,
+    "continuous_hold_time_s": 3.0,
+    "max_goal_direction_speed_mps": 0.1,
+    "bucket_drop_below_root_m": 0.35,
+    "requires": "root near lateral edge; lowered bucket outside terrain; no vertical bucket support; no goal progress"
+  },
+  "outcome_counts": {
+    "success": 0,
+    "policy_tilt_failure": 0,
+    "timeout_incomplete": 70,
+    "invalid_edge_fall": 30
+  },
+  "completion_rate": 0.0,
+  "all_episode_success_rate": 0.0,
+  "average_passage_distance_m_valid": 5.852392469133649,
+  "average_passage_distance_m_all": 4.148492851257324,
+  "timeout_incomplete_rate": 1.0,
+  "policy_tilt_failure_rate": 0.0,
+  "invalid_edge_fall_count": 30,
+  "invalid_exclusion_reason_counts": {
+    "initial_settling_unstable": 0,
+    "lateral_terrain_edge_exit": 10,
+    "rear_terrain_edge_exit": 20,
+    "terrain_void_fall": 0,
+    "nonfinite_simulation_state": 0,
+    "edge_support_unavailable": 0
+  },
+  "diagnostic_metrics": {
+    "all_episodes": {
+      "max_forward_progress_m": {
+        "count": 100,
+        "mean": 4.148492851257324,
+        "median": 4.577907562255859,
+        "std": 3.75899038783689,
+        "min": 0.0,
+        "max": 10.674053192138672,
+        "p95": 10.089462280273438
+      },
+      "net_forward_progress_m": {
+        "count": 100,
+        "mean": 2.0752217864990232,
+        "median": 4.577352523803711,
+        "std": 5.511850647030169,
+        "min": -9.844440460205078,
+        "max": 9.59487533569336,
+        "p95": 7.980729484558105
+      },
+      "path_length_xy_m": {
+        "count": 100,
+        "mean": 17.13782932281494,
+        "median": 18.250646591186523,
+        "std": 6.881392693746956,
+        "min": 4.671356678009033,
+        "max": 24.497730255126953,
+        "p95": 24.14373607635498
+      },
+      "roll_rms_deg": {
+        "count": 100,
+        "mean": 0.09064198545818301,
+        "median": 0.06234363220656242,
+        "std": 0.07699549668985288,
+        "min": 0.06006759172757468,
+        "max": 0.6041066465906502,
+        "p95": 0.15032139859212307
+      },
+      "episode_length_s": {
+        "count": 100,
+        "mean": 105.70966666666665,
+        "median": 129.98333333333332,
+        "std": 39.62687893757636,
+        "min": 18.183333333333334,
+        "max": 129.98333333333332,
+        "p95": 129.98333333333332
+      }
+    },
+    "valid_episodes": {
+      "max_forward_progress_m": {
+        "count": 70,
+        "mean": 5.852392469133649,
+        "median": 6.554586410522461,
+        "std": 3.2101034573075538,
+        "min": 0.0,
+        "max": 10.674053192138672,
+        "p95": 10.095869827270509
+      },
+      "net_forward_progress_m": {
+        "count": 70,
+        "mean": 5.015355736868722,
+        "median": 6.033899307250977,
+        "std": 3.266972223856038,
+        "min": -5.041057586669922,
+        "max": 9.59487533569336,
+        "p95": 8.209591293334961
+      },
+      "path_length_xy_m": {
+        "count": 70,
+        "mean": 20.403627150399345,
+        "median": 23.42544651031494,
+        "std": 4.947345616809557,
+        "min": 7.514683723449707,
+        "max": 24.497730255126953,
+        "p95": 24.318321800231935
+      },
+      "roll_rms_deg": {
+        "count": 70,
+        "mean": 0.08163106913613297,
+        "median": 0.06226435798948664,
+        "std": 0.029884926804625962,
+        "min": 0.06026588065691661,
+        "max": 0.1586354123417774,
+        "p95": 0.13582277995012249
+      },
+      "episode_length_s": {
+        "count": 70,
+        "mean": 129.98333333333332,
+        "median": 129.98333333333332,
+        "std": 0.0,
+        "min": 129.98333333333332,
+        "max": 129.98333333333332,
+        "p95": 129.98333333333332
+      }
+    },
+    "by_outcome": {
+      "success": {
+        "max_forward_progress_m": {
+          "count": 0,
+          "mean": NaN,
+          "median": NaN,
+          "std": NaN,
+          "min": NaN,
+          "max": NaN,
+          "p95": NaN
+        },
+        "net_forward_progress_m": {
+          "count": 0,
+          "mean": NaN,
+          "median": NaN,
+          "std": NaN,
+          "min": NaN,
+          "max": NaN,
+          "p95": NaN
+        },
+        "path_length_xy_m": {
+          "count": 0,
+          "mean": NaN,
+          "median": NaN,
+          "std": NaN,
+          "min": NaN,
+          "max": NaN,
+          "p95": NaN
+        },
+        "roll_rms_deg": {
+          "count": 0,
+          "mean": NaN,
+          "median": NaN,
+          "std": NaN,
+          "min": NaN,
+          "max": NaN,
+          "p95": NaN
+        },
+        "episode_length_s": {
+          "count": 0,
+          "mean": NaN,
+          "median": NaN,
+          "std": NaN,
+          "min": NaN,
+          "max": NaN,
+          "p95": NaN
+        }
+      },
+      "policy_tilt_failure": {
+        "max_forward_progress_m": {
+          "count": 0,
+          "mean": NaN,
+          "median": NaN,
+          "std": NaN,
+          "min": NaN,
+          "max": NaN,
+          "p95": NaN
+        },
+        "net_forward_progress_m": {
+          "count": 0,
+          "mean": NaN,
+          "median": NaN,
+          "std": NaN,
+          "min": NaN,
+          "max": NaN,
+          "p95": NaN
+        },
+        "path_length_xy_m": {
+          "count": 0,
+          "mean": NaN,
+          "median": NaN,
+          "std": NaN,
+          "min": NaN,
+          "max": NaN,
+          "p95": NaN
+        },
+        "roll_rms_deg": {
+          "count": 0,
+          "mean": NaN,
+          "median": NaN,
+          "std": NaN,
+          "min": NaN,
+          "max": NaN,
+          "p95": NaN
+        },
+        "episode_length_s": {
+          "count": 0,
+          "mean": NaN,
+          "median": NaN,
+          "std": NaN,
+          "min": NaN,
+          "max": NaN,
+          "p95": NaN
+        }
+      },
+      "timeout_incomplete": {
+        "max_forward_progress_m": {
+          "count": 70,
+          "mean": 5.852392469133649,
+          "median": 6.554586410522461,
+          "std": 3.2101034573075538,
+          "min": 0.0,
+          "max": 10.674053192138672,
+          "p95": 10.095869827270509
+        },
+        "net_forward_progress_m": {
+          "count": 70,
+          "mean": 5.015355736868722,
+          "median": 6.033899307250977,
+          "std": 3.266972223856038,
+          "min": -5.041057586669922,
+          "max": 9.59487533569336,
+          "p95": 8.209591293334961
+        },
+        "path_length_xy_m": {
+          "count": 70,
+          "mean": 20.403627150399345,
+          "median": 23.42544651031494,
+          "std": 4.947345616809557,
+          "min": 7.514683723449707,
+          "max": 24.497730255126953,
+          "p95": 24.318321800231935
+        },
+        "roll_rms_deg": {
+          "count": 70,
+          "mean": 0.08163106913613297,
+          "median": 0.06226435798948664,
+          "std": 0.029884926804625962,
+          "min": 0.06026588065691661,
+          "max": 0.1586354123417774,
+          "p95": 0.13582277995012249
+        },
+        "episode_length_s": {
+          "count": 70,
+          "mean": 129.98333333333332,
+          "median": 129.98333333333332,
+          "std": 0.0,
+          "min": 129.98333333333332,
+          "max": 129.98333333333332,
+          "p95": 129.98333333333332
+        }
+      },
+      "invalid_edge_fall": {
+        "max_forward_progress_m": {
+          "count": 30,
+          "mean": 0.1727270762125651,
+          "median": 0.0,
+          "std": 0.6888831694684229,
+          "min": 0.0,
+          "max": 3.5997161865234375,
+          "p95": 0.8589586257934532
+        },
+        "net_forward_progress_m": {
+          "count": 30,
+          "mean": -4.7850907643636065,
+          "median": -5.214147567749023,
+          "std": 3.021635570468153,
+          "min": -9.844440460205078,
+          "max": 3.5997161865234375,
+          "p95": 0.8589586257934532
+        },
+        "path_length_xy_m": {
+          "count": 30,
+          "mean": 9.517634391784668,
+          "median": 8.923116207122803,
+          "std": 4.216708549532573,
+          "min": 4.671356678009033,
+          "max": 21.3903751373291,
+          "p95": 18.260662651062013
+        },
+        "roll_rms_deg": {
+          "count": 30,
+          "mean": 0.11166745687629982,
+          "median": 0.06264161254931745,
+          "std": 0.13055869116805086,
+          "min": 0.06006759172757468,
+          "max": 0.6041066465906502,
+          "p95": 0.4319406028226508
+        },
+        "episode_length_s": {
+          "count": 30,
+          "mean": 49.07111111111111,
+          "median": 45.00833333333333,
+          "std": 25.525419767772433,
+          "min": 18.183333333333334,
+          "max": 120.0,
+          "p95": 104.145
+        }
+      }
+    }
+  },
+  "stage_metrics_valid_episodes": {
+    "flat_start": {
+      "entered_count": 70,
+      "entered_rate": 1.0,
+      "passed_count": 12,
+      "passed_rate": 0.17142857142857143,
+      "first_enter_time_s": {
+        "count": 70,
+        "mean": 0.0,
+        "median": 0.0,
+        "std": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "first_pass_time_s": {
+        "count": 12,
+        "mean": 65.11111418406169,
+        "median": 61.42500305175781,
+        "std": 15.15064318547144,
+        "min": 42.38333511352539,
+        "max": 105.35000610351562,
+        "p95": 90.13333663940428
+      },
+      "traversal_time_s": {
+        "count": 12,
+        "mean": 65.11111418406169,
+        "median": 61.42500305175781,
+        "std": 15.15064318547144,
+        "min": 42.38333511352539,
+        "max": 105.35000610351562,
+        "p95": 90.13333663940428
+      },
+      "residence_time_s": {
+        "count": 70,
+        "mean": 118.86142857142856,
+        "median": 129.98333333333332,
+        "std": 25.243516933373858,
+        "min": 42.36666666666667,
+        "max": 129.98333333333332,
+        "p95": 129.98333333333332
+      },
+      "terminal_count": 58,
+      "furthest_reached_count": 58
+    },
+    "random_rough": {
+      "entered_count": 12,
+      "entered_rate": 0.17142857142857143,
+      "passed_count": 0,
+      "passed_rate": 0.0,
+      "first_enter_time_s": {
+        "count": 12,
+        "mean": 65.11111418406169,
+        "median": 61.42500305175781,
+        "std": 15.15064318547144,
+        "min": 42.38333511352539,
+        "max": 105.35000610351562,
+        "p95": 90.13333663940428
+      },
+      "first_pass_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "traversal_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "residence_time_s": {
+        "count": 12,
+        "mean": 64.87777777777778,
+        "median": 68.57499999999999,
+        "std": 15.153990938298223,
+        "min": 24.65,
+        "max": 87.61666666666666,
+        "p95": 81.13583333333332
+      },
+      "terminal_count": 12,
+      "furthest_reached_count": 12
+    },
+    "pyramid_stairs": {
+      "entered_count": 0,
+      "entered_rate": 0.0,
+      "passed_count": 0,
+      "passed_rate": 0.0,
+      "first_enter_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "first_pass_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "traversal_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "residence_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "terminal_count": 0,
+      "furthest_reached_count": 0
+    },
+    "wave": {
+      "entered_count": 0,
+      "entered_rate": 0.0,
+      "passed_count": 0,
+      "passed_rate": 0.0,
+      "first_enter_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "first_pass_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "traversal_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "residence_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "terminal_count": 0,
+      "furthest_reached_count": 0
+    },
+    "discrete_obstacles": {
+      "entered_count": 0,
+      "entered_rate": 0.0,
+      "passed_count": 0,
+      "passed_rate": 0.0,
+      "first_enter_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "first_pass_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "traversal_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "residence_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "terminal_count": 0,
+      "furthest_reached_count": 0
+    },
+    "flat_end": {
+      "entered_count": 0,
+      "entered_rate": 0.0,
+      "passed_count": 0,
+      "passed_rate": 0.0,
+      "first_enter_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "first_pass_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "traversal_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "residence_time_s": {
+        "count": 0,
+        "mean": NaN,
+        "median": NaN,
+        "std": NaN,
+        "min": NaN,
+        "max": NaN,
+        "p95": NaN
+      },
+      "terminal_count": 0,
+      "furthest_reached_count": 0
+    }
+  },
+  "terminal_stage_counts_by_outcome": {
+    "success": {
+      "flat_start": 0,
+      "random_rough": 0,
+      "pyramid_stairs": 0,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 0,
+      "outside_track": 0
+    },
+    "policy_tilt_failure": {
+      "flat_start": 0,
+      "random_rough": 0,
+      "pyramid_stairs": 0,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 0,
+      "outside_track": 0
+    },
+    "timeout_incomplete": {
+      "flat_start": 58,
+      "random_rough": 12,
+      "pyramid_stairs": 0,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 0,
+      "outside_track": 0
+    },
+    "invalid_edge_fall": {
+      "flat_start": 10,
+      "random_rough": 0,
+      "pyramid_stairs": 0,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 0,
+      "outside_track": 20
+    }
+  },
+  "furthest_stage_counts_by_outcome": {
+    "success": {
+      "flat_start": 0,
+      "random_rough": 0,
+      "pyramid_stairs": 0,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 0,
+      "before_track": 0
+    },
+    "policy_tilt_failure": {
+      "flat_start": 0,
+      "random_rough": 0,
+      "pyramid_stairs": 0,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 0,
+      "before_track": 0
+    },
+    "timeout_incomplete": {
+      "flat_start": 58,
+      "random_rough": 12,
+      "pyramid_stairs": 0,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 0,
+      "before_track": 0
+    },
+    "invalid_edge_fall": {
+      "flat_start": 30,
+      "random_rough": 0,
+      "pyramid_stairs": 0,
+      "wave": 0,
+      "discrete_obstacles": 0,
+      "flat_end": 0,
+      "before_track": 0
+    }
+  },
+  "denominator_exclusion_policy": {
+    "excluded": [
+      "initial_settling_unstable",
+      "lateral_terrain_edge_exit",
+      "rear_terrain_edge_exit",
+      "terrain_void_fall",
+      "nonfinite_simulation_state",
+      "edge_support_unavailable"
+    ],
+    "not_excluded": [
+      "slow_or_incorrect_initial_turn",
+      "tactical_reverse_without_timely_recovery",
+      "obstacle_traversal_failure_or_stall",
+      "persistent_off-heading_motion",
+      "policy_tilt_failure",
+      "timeout_incomplete"
+    ]
+  },
+  "metric_definitions": {
+    "completion_rate": "success / (episodes - invalid_edge_fall)",
+    "all_episode_success_rate": "success / episodes, with no denominator exclusions",
+    "timeout_incomplete_rate": "timeout_incomplete / valid_episodes",
+    "policy_tilt_failure_rate": "policy_tilt_failure / valid_episodes",
+    "non_struggling_contact_rate": "bucket-contact steps while g_ < struggling_threshold / steps with g_ < struggling_threshold",
+    "effective_contact_rate": "contact steps with g_ >= struggling_threshold and forward>0.05m/s or lift>0.05m/s / all contact steps",
+    "struggling_recovery_rate": "struggle events later reaching g_ < 0.1 with forward speed > 0.1m/s / struggle events",
+    "max_forward_progress_m": "furthest world-y reached minus post-settling initial world-y",
+    "net_forward_progress_m": "terminal world-y minus post-settling initial world-y",
+    "path_length_xy_m": "accumulated planar root displacement during policy control",
+    "roll_rms_deg": "root roll RMS over policy-control samples: sqrt(mean(roll_rad^2)), converted to degrees",
+    "stage_traversal_time_s": "first passage time minus first entry time; NaN if not passed",
+    "stage_residence_time_s": "total measured time whose root position lies within the stage"
+  },
+  "csv": "/home/ahaoi/rl_projects/excavator_ppo/results/7fd87f8/seed42/evaluation_chassis_only_train42_test42.csv"
+}

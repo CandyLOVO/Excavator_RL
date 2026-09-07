@@ -20,6 +20,15 @@ parser = argparse.ArgumentParser(description="Train an RL agent with RSL-RL.")
 parser.add_argument("--video", action="store_true", default=False, help="Record videos during training.")
 parser.add_argument("--video_length", type=int, default=200, help="Length of the recorded video (in steps).")
 parser.add_argument(
+    "--video_segment_length",
+    type=int,
+    default=2000,
+    help=(
+        "Maximum frames buffered for each video file. Longer recordings are split into consecutive files "
+        "to avoid exhausting memory (set to 0 to use one file)."
+    ),
+)
+parser.add_argument(
     "--disable_fabric", action="store_true", default=False, help="Disable fabric and use USD I/O operations."
 )
 parser.add_argument("--num_envs", type=int, default=None, help="Number of environments to simulate.")
@@ -142,13 +151,25 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
     # wrap for video recording
     if args_cli.video:
+        if args_cli.video_length <= 0:
+            raise ValueError("--video_length must be positive when --video is enabled.")
+        if args_cli.video_segment_length < 0:
+            raise ValueError("--video_segment_length must be non-negative.")
+
+        # Gymnasium RecordVideo keeps all frames of its current recording in RAM until encoding.
+        # Bound that buffer while keeping the requested total number of play steps below.
+        segment_length = args_cli.video_segment_length or args_cli.video_length
+        segment_length = min(segment_length, args_cli.video_length)
         video_kwargs = {
             "video_folder": os.path.join(log_dir, "videos", "play"),
-            "step_trigger": lambda step: step == 0,
-            "video_length": args_cli.video_length,
+            "step_trigger": lambda step: step % segment_length == 0,
+            "video_length": segment_length,
             "disable_logger": True,
         }
-        print("[INFO] Recording videos during training.")
+        print(
+            f"[INFO] Recording {args_cli.video_length} play steps in "
+            f"{segment_length}-frame video segment(s)."
+        )
         print_dict(video_kwargs, nesting=4)
         env = gym.wrappers.RecordVideo(env, **video_kwargs)
 
@@ -209,7 +230,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         if args_cli.video:
             timestep += 1
             # Exit the play loop after recording one video
-            if timestep == args_cli.video_length:
+            if timestep >= args_cli.video_length:
                 break
 
         # time delay for real-time evaluation
