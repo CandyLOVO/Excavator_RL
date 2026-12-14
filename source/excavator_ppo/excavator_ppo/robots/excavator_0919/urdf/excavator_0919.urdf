@@ -1,0 +1,920 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
+     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
+<robot
+  name="excavator_0919">
+  <link
+    name="base_link">
+    <inertial>
+      <origin
+        xyz="0.42945 0.0012485 0.038023"
+        rpy="0 0 0" />
+      <mass
+        value="1344.6" />
+      <inertia
+        ixx="488.88"
+        ixy="1.5516"
+        ixz="14.972"
+        iyy="896.83"
+        iyz="0.043609"
+        izz="1352" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/base_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.69804 0.69804 0.69804 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/base_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="body_yaw_link">
+    <inertial>
+      <origin
+        xyz="0.1079546 0.0105228 0.3946353"
+        rpy="0 0 0" />
+      <mass
+        value="6265.5613731" />
+      <inertia
+        ixx="2571.0118484"
+        ixy="-174.7340343"
+        ixz="-51.482627"
+        iyy="3693.9281147"
+        iyz="119.7148253"
+        izz="3935.3297366" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/body_yaw_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.86667 0.9098 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/body_yaw_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="body_yaw_joint"
+    type="continuous">
+    <origin
+      xyz="0 0 0.36323"
+      rpy="0 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="body_yaw_link" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="boom_pitch_link">
+    <inertial>
+      <origin
+        xyz="0.40764 -1.0711 -6.5755E-07"
+        rpy="0 0 0" />
+      <mass
+        value="655.51" />
+      <inertia
+        ixx="251.3426226"
+        ixy="-112.1601353"
+        ixz="0.0026085"
+        iyy="96.5908864"
+        iyz="-0.0051865"
+        izz="336.0502164" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/boom_pitch_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.69804 0.69804 0.69804 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/boom_pitch_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="boom_pitch_joint"
+    type="revolute">
+    <origin
+      xyz="1.5923 -0.0015397 0.36333"
+      rpy="-1.5708 0 0" />
+    <parent
+      link="body_yaw_link" />
+    <child
+      link="boom_pitch_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="0"
+      upper="1.3703"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="forearm_pitch_link">
+    <inertial>
+      <origin
+        xyz="0.31252 -0.1941 -0.00044045"
+        rpy="0 0 0" />
+      <mass
+        value="564.89" />
+      <inertia
+        ixx="12.245"
+        ixy="-12.454"
+        ixz="0.055018"
+        iyy="194.06"
+        iyz="0.038154"
+        izz="196.91" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/forearm_pitch_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.69804 0.69804 0.69804 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/forearm_pitch_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="forearm_pitch_joint"
+    type="revolute">
+    <origin
+      xyz="1.4519 -2.0381 0"
+      rpy="0 0 0" />
+    <parent
+      link="boom_pitch_link" />
+    <child
+      link="forearm_pitch_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="0"
+      upper="0.89604"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="bucket_pitch_link">
+    <inertial>
+      <origin
+        xyz="0.05992 -0.36503 0.00047757"
+        rpy="0 0 0" />
+      <mass
+        value="643.24" />
+      <inertia
+        ixx="70.6614633"
+        ixy="-9.1064215"
+        ixz="-0.1324507"
+        iyy="141.5186677"
+        iyz="0.0280834"
+        izz="146.0667006" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/bucket_pitch_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 0.94902 0.9098 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/bucket_pitch_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="bucket_pitch_joint"
+    type="revolute">
+    <origin
+      xyz="1.5061 -0.24997 0"
+      rpy="0 0 0" />
+    <parent
+      link="forearm_pitch_link" />
+    <child
+      link="bucket_pitch_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="0"
+      upper="2.2837"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="gang3_link">
+    <inertial>
+      <origin
+        xyz="0.46522 -0.063087 -5.794E-16"
+        rpy="0 0 0" />
+      <mass
+        value="36.619" />
+      <inertia
+        ixx="0.1695167"
+        ixy="-0.55993"
+        ixz="-7.4185E-16"
+        iyy="4.2227"
+        iyz="1.0919E-16"
+        izz="4.31" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/gang3_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.77647 0.75686 0.73725 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/gang3_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="gang3_joint"
+    type="continuous">
+    <origin
+      xyz="-0.24216 -0.37604 0"
+      rpy="0 0 0" />
+    <parent
+      link="forearm_pitch_link" />
+    <child
+      link="gang3_link" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="hua2_link">
+    <inertial>
+      <origin
+        xyz="0.10723 1.8895E-11 3.8716E-12"
+        rpy="0 0 0" />
+      <mass
+        value="39.443" />
+      <inertia
+        ixx="0.034116"
+        ixy="1.6933E-10"
+        ixz="6.2432E-11"
+        iyy="3.3377"
+        iyz="1.1405E-09"
+        izz="3.3403" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/hua2_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.77647 0.75686 0.73725 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/hua2_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="hua2_joint"
+    type="prismatic">
+    <origin
+      xyz="0.6441 -0.087345 0"
+      rpy="0 0 -0.13478" />
+    <parent
+      link="gang3_link" />
+    <child
+      link="hua2_link" />
+    <axis
+      xyz="-1 0 0" />
+    <limit
+      lower="0"
+      upper="0.89"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="gang4_link">
+    <inertial>
+      <origin
+        xyz="1.5314E-08 -2.9642E-08 -3.3711E-07"
+        rpy="0 0 0" />
+      <mass
+        value="19.881" />
+      <inertia
+        ixx="0.39498"
+        ixy="-4.0479E-09"
+        ixz="-1.8896E-09"
+        iyy="0.39498"
+        iyz="-2.0249E-08"
+        izz="0.020286" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/gang4_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.69804 0.69804 0.69804 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/gang4_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="gang4_joint"
+    type="continuous">
+    <origin
+      xyz="0.60682 0 0.005"
+      rpy="0 0 0.13478" />
+    <parent
+      link="hua2_link" />
+    <child
+      link="gang4_link" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="gang1_link">
+    <inertial>
+      <origin
+        xyz="0.31471 -0.28219 -0.005"
+        rpy="0 0 0" />
+      <mass
+        value="33.923" />
+      <inertia
+        ixx="1.511"
+        ixy="-1.59"
+        ixz="5.0915E-16"
+        iyy="1.8586"
+        iyz="-4.6303E-16"
+        izz="3.2957" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/gang1_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.77647 0.75686 0.73725 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/gang1_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="gang1_joint"
+    type="continuous">
+    <origin
+      xyz="0.024083 -1.3332 0"
+      rpy="0 0 0" />
+    <parent
+      link="boom_pitch_link" />
+    <child
+      link="gang1_link" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="hua1_ink">
+    <inertial>
+      <origin
+        xyz="0.15722 -3.0167E-11 -7.1436E-12"
+        rpy="0 0 0" />
+      <mass
+        value="35.523" />
+      <inertia
+        ixx="0.030979"
+        ixy="-1.7409E-10"
+        ixz="-9.3059E-11"
+        iyy="2.4404"
+        iyz="1.1302E-09"
+        izz="2.443" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/hua1_ink.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.77647 0.75686 0.73725 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/hua1_ink.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="hua1_joint"
+    type="prismatic">
+    <origin
+      xyz="0.44672 -0.40055 -0.005"
+      rpy="0 0 -0.73097" />
+    <parent
+      link="gang1_link" />
+    <child
+      link="hua1_ink" />
+    <axis
+      xyz="-1 0 0" />
+    <limit
+      lower="0"
+      upper="0.97"
+      effort="0"
+      velocity="0" />
+  </joint>
+  <link
+    name="gang2_link">
+    <inertial>
+      <origin
+        xyz="-1.0026E-08 -3.5603E-08 -1.4099E-07"
+        rpy="0 0 0" />
+      <mass
+        value="15.968" />
+      <inertia
+        ixx="0.18554"
+        ixy="2.9926E-09"
+        ixz="-1.0818E-08"
+        iyy="0.18555"
+        iyz="2.5456E-08"
+        izz="0.017252" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/gang2_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.69804 0.69804 0.69804 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/gang2_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="gang2_joint"
+    type="continuous">
+    <origin
+      xyz="0.60682 0 0.005"
+      rpy="0 0 0.73097" />
+    <parent
+      link="hua1_ink" />
+    <child
+      link="gang2_link" />
+    <axis
+      xyz="0 0 1" />
+  </joint>
+  <link
+    name="left_wheel_link">
+    <inertial>
+      <origin
+        xyz="1.38777878078145E-17 -2.77555756156289E-17 0"
+        rpy="0 0 0" />
+      <mass
+        value="80.8643451467853" />
+      <inertia
+        ixx="2.03896076939905"
+        ixy="1.32840694789321E-16"
+        ixz="6.67036001028261E-17"
+        iyy="2.03896077096989"
+        iyz="-2.46871770083248E-05"
+        izz="2.42694115714705" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/left_wheel_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.298039215686275 0.298039215686275 0.298039215686275 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/left_wheel_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="left_wheel_joint"
+    type="continuous">
+    <origin
+      xyz="-0.029784 0.76843 0"
+      rpy="-1.5707 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="left_wheel_link" />
+    <axis
+      xyz="0 -6.363E-05 -1" />
+  </joint>
+  <link
+    name="right_wheel_link">
+    <inertial>
+      <origin
+        xyz="1.38777878078145E-17 0 1.11022302462516E-16"
+        rpy="0 0 0" />
+      <mass
+        value="80.8643451467853" />
+      <inertia
+        ixx="2.03896076939905"
+        ixy="-2.47844053197813E-17"
+        ixz="1.84380059517389E-16"
+        iyy="2.03896077096989"
+        iyz="-2.46871770081692E-05"
+        izz="2.42694115714705" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/right_wheel_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.298039215686275 0.298039215686275 0.298039215686275 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/right_wheel_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="right_wheel_joint"
+    type="continuous">
+    <origin
+      xyz="-0.029784 -0.76743 0"
+      rpy="-1.5707 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="right_wheel_link" />
+    <axis
+      xyz="0 -6.363E-05 -1" />
+  </joint>
+  <link
+    name="left_front_wheel_link">
+    <inertial>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <mass
+        value="80.8643451467853" />
+      <inertia
+        ixx="2.03896076939905"
+        ixy="-1.06258603928882E-16"
+        ixz="1.65903363645158E-16"
+        iyy="2.03896077096989"
+        iyz="-2.46871770083249E-05"
+        izz="2.42694115714705" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/left_front_wheel_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.298039215686275 0.298039215686275 0.298039215686275 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/left_front_wheel_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="left_front_wheel_joint"
+    type="continuous">
+    <origin
+      xyz="0.90862 0.76843 0"
+      rpy="-1.5707 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="left_front_wheel_link" />
+    <axis
+      xyz="0 -6.363E-05 -1" />
+  </joint>
+  <link
+    name="left_behind_wheel_link">
+    <inertial>
+      <origin
+        xyz="-1.11022302462516E-16 0 0"
+        rpy="0 0 0" />
+      <mass
+        value="80.8643451467853" />
+      <inertia
+        ixx="2.03896076939905"
+        ixy="1.57639987659246E-16"
+        ixz="1.16294296956403E-16"
+        iyy="2.03896077096989"
+        iyz="-2.46871770082752E-05"
+        izz="2.42694115714705" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/left_behind_wheel_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.298039215686275 0.298039215686275 0.298039215686275 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/left_behind_wheel_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="left_behind_wheel_joint"
+    type="continuous">
+    <origin
+      xyz="-0.96819 0.76843 0"
+      rpy="-1.5707 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="left_behind_wheel_link" />
+    <axis
+      xyz="0 -6.363E-05 -1" />
+  </joint>
+  <link
+    name="right_front_wheel_link">
+    <inertial>
+      <origin
+        xyz="2.22044604925031E-16 0 1.11022302462516E-16"
+        rpy="0 0 0" />
+      <mass
+        value="80.8643451467853" />
+      <inertia
+        ixx="2.03896076939905"
+        ixy="-1.85948376544555E-17"
+        ixz="3.56028411805828E-17"
+        iyy="2.03896077096989"
+        iyz="-2.46871770081692E-05"
+        izz="2.42694115714705" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/right_front_wheel_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.298039215686275 0.298039215686275 0.298039215686275 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/right_front_wheel_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="right_front_wheel_joint"
+    type="continuous">
+    <origin
+      xyz="0.90862 -0.76743 0"
+      rpy="-1.5707 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="right_front_wheel_link" />
+    <axis
+      xyz="0 -6.363E-05 -1" />
+  </joint>
+  <link
+    name="right_behind_wheel_link">
+    <inertial>
+      <origin
+        xyz="1.11022302462516E-16 0 1.11022302462516E-16"
+        rpy="0 0 0" />
+      <mass
+        value="80.8643451467853" />
+      <inertia
+        ixx="2.03896076939905"
+        ixy="-1.23863366620734E-17"
+        ixz="1.84379270628762E-16"
+        iyy="2.03896077096989"
+        iyz="-2.46871770081692E-05"
+        izz="2.42694115714705" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/right_behind_wheel_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.298039215686275 0.298039215686275 0.298039215686275 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://excavator_0919/meshes/right_behind_wheel_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="right_behind_wheel_joint"
+    type="continuous">
+    <origin
+      xyz="-0.96819 -0.76743 0"
+      rpy="-1.5707 0 0" />
+    <parent
+      link="base_link" />
+    <child
+      link="right_behind_wheel_link" />
+    <axis
+      xyz="0 -6.363E-05 -1" />
+  </joint>
+</robot>

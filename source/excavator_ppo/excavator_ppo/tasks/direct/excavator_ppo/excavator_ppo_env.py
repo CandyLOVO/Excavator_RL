@@ -491,6 +491,14 @@ class ExcavatorPpoEnv(DirectRLEnv):
         # 获取铲斗触地强度
         bucket_contact_z = self._bucket_contact.data.net_forces_w[:, 0, 2].clamp(min=0.0)
         contact_strength = 1.0 - torch.exp(-bucket_contact_z / 1500.0)
+        # Training-time diagnostics use the same 50 N threshold as evaluation.
+        # These do not enter the reward and make failed-contact runs detectable
+        # without waiting for a full deterministic evaluation.
+        self.extras["log"]["Metrics/bucket_contact_rate_50n"] = (bucket_contact_z > 50.0).float().mean()
+        self.extras["log"]["Metrics/bucket_contact_force_mean_n"] = bucket_contact_z.mean()
+        self.extras["log"]["Metrics/upper_action_rms"] = torch.sqrt(
+            torch.mean(torch.square(self.actions[:, 2:6]))
+        )
         
         # 拖地惩罚 (-, 0]：顺畅行驶或是大差角转弯（尚未对准目标）时，严禁机械臂拖地。
         # 只有在底盘大体朝向目标，且由于遇到障碍物而导致受困时，才豁免拖地惩罚。

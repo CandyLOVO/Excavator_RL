@@ -18,13 +18,20 @@ _TASK_CONFIGS = {
     "sage": "SageEnvCfg",
 }
 
-for task_id, cfg_name in _TASK_CONFIGS.items():
+for task_id, env_cfg_name in _TASK_CONFIGS.items():
+    task_kwargs = {
+        "env_cfg_entry_point": f"{__name__}.excavator_ppo_env_cfg:{env_cfg_name}",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
+    }
+    if task_id == "ungated_joint":
+        # Opt-in profile: keep the paper's matched default PPO configuration
+        # intact while allowing the failed always-on baseline to be tuned.
+        task_kwargs["rsl_rl_tuned_cfg_entry_point"] = (
+            f"{agents.__name__}.rsl_rl_ppo_cfg:UngatedJointPPORunnerCfg"
+        )
     gym.register(
         id=task_id,
         entry_point=f"{__name__}.excavator_ppo_env:ExcavatorPpoEnv",
         disable_env_checker=True,
-        kwargs={
-            "env_cfg_entry_point": f"{__name__}.excavator_ppo_env_cfg:{cfg_name}",
-            "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:PPORunnerCfg",
-        },
+        kwargs=task_kwargs,
     )

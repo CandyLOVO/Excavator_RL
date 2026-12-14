@@ -16,6 +16,30 @@ The primary ablation is the paired comparison between `ungated_joint`
 (`reward_gate = 1`) and `sage` (`reward_gate = g_`). See
 [`docs/ICRA_ABLATION_PROTOCOL.md`](docs/ICRA_ABLATION_PROTOCOL.md).
 
+### Always-on Joint tuning profile
+
+The evaluated Always-on checkpoint showed unstable exploration: adaptive KL
+raised its learning rate to `1e-2`, while the policy noise grew to `4.62` under
+`[-1, 1]` action clipping. To retune that method without silently changing the
+matched paper ablation, select the opt-in stable profile:
+
+```bash
+python scripts/rsl_rl/train.py \
+  --method ungated_joint \
+  --agent rsl_rl_tuned_cfg_entry_point \
+  --seed 42 --run_name seed42_stable_v1 --headless
+```
+
+These runs are written to `logs/rsl_rl/icra_ungated_joint_tuned/`. The profile
+uses a fixed `2e-4` learning rate, initial noise `0.7`, entropy coefficient
+`0.001`, normalized observations/advantages, and a 96-step rollout. During
+training, monitor `Metrics/bucket_contact_rate_50n`,
+`Metrics/bucket_contact_force_mean_n`, and `Metrics/upper_action_rms`. The
+first metric must become nonzero before completion-rate tuning is meaningful.
+`evaluate.py` detects this profile from `params/run_manifest.json` and loads
+the matching actor-critic configuration automatically. It can also be selected
+explicitly with `--agent rsl_rl_tuned_cfg_entry_point`.
+
 Runs are stored below `logs/rsl_rl/icra_<method>/`. Each run contains periodic
 checkpoints plus `params/env.yaml`, `params/agent.yaml`,
 `params/run_manifest.json`, and (for a dirty worktree) `params/code.patch`.

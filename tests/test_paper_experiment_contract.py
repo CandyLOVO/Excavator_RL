@@ -52,6 +52,8 @@ def test_tasks_are_registered_under_paper_names():
     source = REGISTRY.read_text(encoding="utf-8")
     for task in ("chassis_only", "ungated_joint", "sage"):
         assert f'"{task}":' in source
+    assert 'task_kwargs["rsl_rl_tuned_cfg_entry_point"]' in source
+    assert "UngatedJointPPORunnerCfg" in source
 
 
 def test_action_history_is_always_six_dimensional():
@@ -75,7 +77,7 @@ def test_reward_uses_unified_gate_and_keeps_true_g():
     assert "progress_deficit_penalty = -reward_gate" in reward_source
 
 
-def test_ppo_budget_and_network_are_unchanged():
+def test_default_ppo_budget_and_network_are_unchanged():
     values = class_assignments(PPO, "PPORunnerCfg")
     assert values["num_steps_per_env"] == 48
     assert values["max_iterations"] == 1500
@@ -83,6 +85,34 @@ def test_ppo_budget_and_network_are_unchanged():
     source = PPO.read_text(encoding="utf-8")
     assert "actor_hidden_dims=[256, 128, 64]" in source
     assert "critic_hidden_dims=[256, 128, 64]" in source
+
+
+def test_ungated_joint_uses_stable_exploration_profile():
+    values = class_assignments(PPO, "UngatedJointPPORunnerCfg")
+    assert values["num_steps_per_env"] == 96
+    source = PPO.read_text(encoding="utf-8")
+    tuning_source = source[source.index("class UngatedJointPPORunnerCfg"):]
+    assert "init_noise_std=0.7" in tuning_source
+    assert "entropy_coef=0.001" in tuning_source
+    assert 'schedule="fixed"' in tuning_source
+    assert "learning_rate=2.0e-4" in tuning_source
+    assert "gamma=0.995" in tuning_source
+    assert "normalize_advantage_per_mini_batch=True" in tuning_source
+
+
+def test_training_logs_bucket_contact_diagnostics():
+    source = ENV.read_text(encoding="utf-8")
+    assert 'Metrics/bucket_contact_rate_50n' in source
+    assert 'Metrics/bucket_contact_force_mean_n' in source
+    assert 'Metrics/upper_action_rms' in source
+
+
+def test_evaluation_selects_the_tuned_actor_critic_from_manifest():
+    source = EVALUATE.read_text(encoding="utf-8")
+    assert 'def _infer_agent_entry_point' in source
+    assert 'manifest.get("tuning_profile") == "ungated_stable_v1"' in source
+    assert 'return "rsl_rl_tuned_cfg_entry_point"' in source
+    assert 'args_cli.agent = _infer_agent_entry_point(args_cli.checkpoint, args_cli.agent)' in source
 
 
 def test_evaluation_protocol_is_separate_and_deterministic():

@@ -1,254 +1,532 @@
 % !TeX program = pdflatex
-% 中文内容初稿；ICRA 正式投稿前需翻译为英文并替换所有 TODO。
 \documentclass[letterpaper,10pt,conference]{ieeeconf}
+
 \IEEEoverridecommandlockouts
 \overrideIEEEmargins
 
-\usepackage{iftex}
-\ifPDFTeX
-  \usepackage{CJKutf8}
-  \newcommand{\CJKbegin}{\begin{CJK*}{UTF8}{gbsn}}
-  \newcommand{\CJKend}{\end{CJK*}}
-\else
-  \usepackage{fontspec}
-  \usepackage{xeCJK}
-  \IfFontExistsTF{Noto Serif CJK SC}
-    {\setCJKmainfont{Noto Serif CJK SC}}
-    {\setCJKmainfont{FandolSong-Regular}}
-  \IfFontExistsTF{Noto Sans CJK SC}
-    {\setCJKsansfont{Noto Sans CJK SC}}
-    {\setCJKsansfont{FandolHei-Regular}}
-  \newcommand{\CJKbegin}{}
-  \newcommand{\CJKend}{}
-\fi
-\usepackage{amsmath,amssymb,booktabs,multirow,graphicx,xcolor,cite,array,url}
-\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
-\newcommand{\method}{SAGE}
-\newcommand{\hse}{HSE}
-\newcommand{\ocsr}{OCSR}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{placeins}
+\usepackage{xspace}
 
-\title{\LARGE \bf SAGE: Stuck-Aware Ground-Engagement for\\
-Work-Equipment-Assisted Excavator Traversal}
-\author{\todo{作者姓名与顺序}%
-\thanks{\todo{基金与项目资助信息}}%
-\thanks{作者隶属于\todo{单位、城市、国家}。电子邮箱：\todo{通讯作者邮箱}。}}
+\newcommand{\method}{SAGE\xspace}
+\newcommand{\hse}{HSE\xspace}
+\newcommand{\ocsr}{OCSR\xspace}
+\newcommand{\clip}{\operatorname{clip}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}m{#1}}
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+
+\title{\LARGE \bf
+SAGE: Learning Stuck-Aware Ground Engagement for\\
+Work-Equipment-Assisted Excavator Traversal
+}
+
+% Keep the submission anonymous for double-blind review.
+\author{Anonymous Authors}
 
 \begin{document}
-\CJKbegin
+% Disable IEEEtran's repeated-author dash so every numbered reference
+% carries its complete author list (including reference [14]).
+\bstctlcite{IEEEtranBSTCTL}
 \maketitle
 \thispagestyle{empty}
 \pagestyle{empty}
 
 \begin{abstract}
-履带式或等效滑移转向工程车辆在台阶和离散障碍前容易出现一种典型失效：驱动轮保持较高转速，但底盘无法将轮速转化为有效前进。挖掘机原有的动臂、斗杆和铲斗能够建立额外地面接触，却要求底盘与多个工作装置关节在行驶中紧密协同，人工操作困难，而直接扩大强化学习动作空间也无法回答工作装置应在何时、以何种方式介入。本文提出 \method（Stuck-Aware Ground-Engagement），由单一 PPO 策略联合控制左右轮组与四个工作装置自由度。其核心包括带时间迟滞的连续受困估计器 \hse（Hysteretic Struggle Estimator），以及结果耦合支撑奖励 \ocsr（Outcome-Coupled Support Reward）。\hse 根据指令速度、实际前进速度、轮速与航向持续估计受困强度，仅在受阻持续存在时激活辅助反馈；\ocsr 则要求铲斗接触进一步产生底盘抬升或目标方向位移，从而排除“触地但无效”的支撑。策略由此自主形成“检测受困—部署铲斗—承力抬升—底盘跟进—恢复行驶”的连续行为。在包含随机粗糙地形、台阶、波浪地形与离散障碍的连续异构赛道上，四组测试种子中 \method 的有效回合成功率为 $62.8\%$--$76.6\%$，平均最大通行距离为 $80.4$--$83.5\,\mathrm{m}$，受困恢复率为 $79.3\%$--$85.0\%$；相同训练预算下，底盘 PPO 与无门控联合 PPO 均未完成赛道。结果表明，挖掘机可以按受困程度把作业机构临时转化为承力支点，并恢复履带的有效推进。
+Excavators are versatile mobile manipulators widely used in unstructured engineering environments.
+Existing autonomous excavators, however, largely separate locomotion from manipulation: the undercarriage provides mobility, while the work equipment is reserved for earthmoving.
+Human operators can instead use the bucket as temporary load-bearing support to overcome obstacles when chassis propulsion becomes insufficient.
+Learning this behavior is challenging because joint chassis--work-equipment control enlarges the exploration space, while sparse rewards provide little guidance on when support is needed or whether a contact is useful.
+We therefore propose Stuck-Aware Ground Engagement (\method), a reinforcement learning framework that combines a Hysteretic Struggle Estimator for assistance activation with an Outcome-Coupled Support Reward for effective bucket contact.
+Without scripted motions, the resulting unified policy learns both normal driving and bucket-assisted recovery.
+Across four matched evaluation batches on a continuous heterogeneous-terrain course, \method achieves $67.5\%$ evaluable-trial completion and $81.9$ m mean maximum forward progress, substantially outperforming an always-on joint-control baseline trained with twice as many samples.
+These results demonstrate that \method enables bucket-assisted traversal and substantially improves autonomous excavator obstacle-crossing capability.
 \end{abstract}
 
-\section{引言}
+\section{INTRODUCTION}
 
-矿山施工、灾害救援和非结构化土方作业要求工程车辆跨越粗糙地面、台阶、土堆和离散障碍。与具有周期性足端接触的腿式机器人不同，传统挖掘机主要依靠履带或等效滑移转向底盘连续行驶。当障碍高度接近底盘离地间隙或轮径时，车辆常表现为驱动轮高速转动、车体却几乎不前进。继续增加轮速只会加剧滑移，无法产生新的支撑几何关系。
+\begin{figure*}[t]
+    \centering
+    \includegraphics[height=1.25in,trim=0 75 0 75,clip]{figures/excavator1.png}\hfill
+    \includegraphics[height=1.25in,trim=0 0 0 0,clip]{figures/excavator6.jpg}\hfill
+    \includegraphics[height=1.25in,trim=0 0 0 55,clip]{figures/hero.png}
+    \caption{The task and its simulation analogue. Left and center: representative real excavator configurations in which the boom and bucket provide an additional load-bearing contact to support the chassis or negotiate a terrain discontinuity. Right: the simulated excavator executing the analogous bucket-supported maneuver. This correspondence motivates our autonomous control problem: a single policy must coordinate continuous driving with upper-structure, boom, stick, and bucket motion while engaging the ground only when assistance is needed.}
+    \label{fig:task}
+\end{figure*}
 
-挖掘机本身已经携带一个大范围、高承载的工作装置。如果铲斗能够在受困时压向地面，地面反力便可抬升底盘或推动其越过障碍。然而，这种能力在人工驾驶中并不容易稳定发挥。驾驶员需要同时判断障碍接触、控制左右行驶机构，并协调上装回转、动臂、斗杆和铲斗。边行驶边连续调节多个液压关节会显著增加认知和操作负担，因此实际操作往往采用低速、分阶段的保守动作，而不是持续的底盘—铲臂协同。
+Excavators are versatile mobile robots widely used in construction, mining, and earthmoving, where they must operate on unstructured and continually changing terrain.
+Automating these machines is important for reducing operator exposure to hazardous environments while improving the consistency and productivity of heavy-duty operations.
 
-让强化学习策略直接输出全部自由度似乎提供了一条途径，但仅增加动作维数并不足够。若始终鼓励铲斗接触，策略可能拖斗、静态压地或通过摆动上装获得与任务无关的运动；若同时加入能耗、拖地和动作变化惩罚，策略又可能完全回避接触。终点奖励稀疏，完整的“伸臂—触地—承力—抬升—跟进”序列难以从随机探索中出现。因此，核心难点不是铲臂\emph{能否}参与，而是：\emph{何时应该介入，以及什么样的接触才真正有效？}
+Existing autonomous excavators, however, largely preserve a functional separation between locomotion and manipulation: the wheeled or tracked undercarriage moves the machine, whereas the upper structure and boom--stick--bucket mechanism perform digging and material handling.
+This separation limits mobility when the undercarriage alone cannot negotiate a large step or discrete obstacle.
+Human operators overcome such situations by placing and loading the bucket against the ground to lift or propel the chassis, effectively turning the work equipment into a temporary locomotion contact.
+The core gap is therefore an autonomous controller that can coordinate propulsion and work-equipment motion, engage the ground only when assistance is needed, and return to ordinary driving once the obstacle is cleared.
 
-本文提出 \method，将介入时机与接触结果分别编码为 \hse 和 \ocsr。\hse 不把一次瞬时减速等同于受困，而是结合速度缺额、轮速、航向和持续时间，输出连续门控 $g_t\in[0,1]$。\ocsr 将 $g_t$、铲斗接触、姿态对齐与实际抬升/目标方向位移相乘，只有产生可观测力学后果的接触才获得完整反馈。策略保持 60 Hz 的连续联合输出，并通过动作变化正则获得平滑的关节目标；这种连续协调是对人工分步操作局限的补充，但本文不将其表述为经过人类对照实验验证的性能优势。
+Prior work provides strong foundations on either side of this gap, but does not directly address their integration on a conventional excavator.
+Excavator automation has demonstrated integrated operation in real construction environments \cite{jud2021heap} and learned control for multibody motion, bucket filling, and pick-and-place tasks \cite{kurinov2020automated,egli2024bucket,ishmatuka2023pickplace}; these efforts primarily treat the work equipment as a manipulation mechanism.
 
-本文贡献如下：
-\begin{itemize}
-  \item 提出连续异构地形上的挖掘机底盘—工作装置联合越障任务，由单一策略连续通过粗糙地形、台阶、波浪地形与离散障碍；
-  \item 提出带时间迟滞的连续受困估计器 \hse，使工作装置反馈随持续受阻程度按需激活；
-  \item 提出结果耦合支撑奖励 \ocsr，仅奖励产生底盘抬升或目标方向推进的承力接触；
-  \item 在统一机器人、场景、观测、训练预算和配对测试场景下，与底盘 PPO 和无门控联合 PPO 进行比较，并从接触效率和受困恢复过程分析机制。
-\end{itemize}
+More broadly, reinforcement learning has become a general tool for robotic control \cite{kober2013reinforcement}, while off-policy actor--critic methods such as SAC and TD3 provide effective alternatives for learning in continuous action spaces \cite{haarnoja2018soft,fujimoto2018addressing}.
+These advances address generic continuous control, but do not by themselves resolve the task-specific temporal and mechanical credit assignment required by intermittent support contact.
+In parallel, reinforcement learning has enabled legged robots to traverse challenging terrain \cite{lee2020challenging,miki2022wild,hwangbo2019learning}, supported by massively parallel simulation \cite{rudin2022minutes,makoviychuk2021isaacgym} and learned terrain representations \cite{nahrendra2023dreamwaq}.
+Walking excavators further coordinate articulated wheel--leg contacts through whole-body planning \cite{jelavic2020terrain} or learned wheel--leg adaptation and stepping \cite{babu2021terrain,babu2025stepping}.
+Such platforms rely on legs or wheel--leg mechanisms designed for locomotion, whereas a conventional excavator must repurpose normally stowed manipulation equipment as an intermittent, load-bearing contact.
 
-\section{相关工作}
+Related studies have repurposed manipulators as inertial tails to improve legged-robot stability \cite{huang2024tail}.
+Model-based methods also provide tools for optimizing motions with intermittent rigid-body contacts \cite{posa2014direct}.
+Direct bucket--ground support is mechanically and temporally different from both: the controller must detect failed propulsion, deploy and load the bucket in coordination with the chassis, and disengage it when ordinary driving becomes effective again.
 
-\subsection{自主挖掘机与工程机械控制}
-自主挖掘机研究长期聚焦挖掘、装载与施工任务。HEAP 系统展示了 walking excavator 在真实环境中的感知、规划和自主作业能力\cite{jud2021heap}。针对 walking excavator，Jelavic 等提出复杂动作的地形自适应规划与全身控制\cite{jelavic2020terrain}；Babu 和 Kirchner 分别研究了基于深度强化学习的地形适应\cite{babu2021terrain}以及分层强化学习与 action masking 的跨障步态\cite{babu2025stepping}。这些平台通过可变长度轮腿或专用支撑构型实现运动。本文关注互补问题：在不引入专用轮腿步态的情况下，如何让常规行驶底盘按需复用原有铲臂建立一次性承力接触。
+Learning this behavior with a single policy is challenging for two reasons.
+First, joint control of the chassis, upper structure, boom, stick, and bucket substantially enlarges the exploration space, while sparse traversal rewards provide little guidance for discovering the preparatory sequence of deploying, contacting, and loading the bucket.
+Under contact-rich simulation with non-smooth dynamics, PPO optimization is further complicated: early in training, the policy tends to avoid contact to reduce energy or instability penalties, so a continuous contact reward does not resolve the temporal credit-assignment problem.
 
-\subsection{学习型复杂地形通行}
-深度强化学习已在腿式机器人上展现出复杂地形适应能力。DreamWaQ 通过隐式地形表征学习统一的四足运动策略\cite{nahrendra2023dreamwaq}；大规模并行仿真进一步提升了策略学习效率\cite{rudin2022minutes,makoviychuk2021isaacgym}。与周期足端接触不同，本文中的铲斗接触是非周期、非对称且任务触发的：正常行驶时应避免拖地，持续受困时又必须主动建立接触。这种接触角色切换使“是否介入”本身成为学习问题。
+Second, contact itself is an ambiguous learning signal.
+Rewarding it continuously encourages unnecessary arm motion, bucket dragging, or static bracing, whereas strong motion and effort penalties can suppress bucket use entirely.
+The controller must therefore infer \emph{when} propulsion has genuinely failed and \emph{whether} a candidate support contact causes useful chassis motion.
 
-\subsection{附属机构复用与多接触运动}
-机器人可以复用原有自由度扩展运动能力。例如 Manipulator as a Tail 利用机械臂的惯性效应改善腿式运动的动态稳定性\cite{huang2024tail}，walking excavator 的全身规划则利用多接触改变支撑构型\cite{jelavic2020terrain}。本文同样利用作业机构辅助 locomotion，但铲斗与环境建立承力接触，且目标不是持续稳定作用，而是在轮速无法转化为位移时短暂介入。规则式控制可以在速度低于阈值后播放预设铲臂动作，但其触发阈值、接触位置和动作时序对障碍几何敏感。\method 则以连续受困量调节学习反馈，由统一策略根据局部地形与本体反馈生成协调动作。
+We propose Stuck-Aware Ground Engagement (\method{}), a learning framework that addresses sparse rewards and temporal and mechanical credit-assignment problems through a Hysteretic Struggle Estimator (\hse) and an Outcome-Coupled Support Reward (\ocsr), ultimately training a unified policy for chassis and work-equipment control.
+A Hysteretic Struggle Estimator (\hse) detects sustained mismatch between commanded propulsion and actual progress and activates assistance feedback only during persistent obstruction.
+An Outcome-Coupled Support Reward (\ocsr) then credits bucket contact only when it produces chassis lift or goal-directed motion.
 
-\section{问题定义}
+Together, these components allow the policy to learn a continuous sequence of normal driving, struggle detection, bucket engagement, useful loading, chassis advance, and return to normal driving, without a scripted recovery mode or prescribed arm trajectory.
+Fig.~\ref{fig:task} illustrates the task and the required coordination.
 
-\subsection{机器人与连续异构地形}
-仿真机器人为六轮等效滑移转向挖掘机，左右各三个隐藏驱动轮近似履带接触与滑移转向，履带网格仅用于外观。工作装置包含上装回转、动臂、斗杆和铲斗四个自由度。赛道由六段 $50\,\mathrm{m}\times20\,\mathrm{m}$ 地形连续拼接，总长 $120\,\mathrm{m}$：起点平地、随机粗糙地形、金字塔台阶、波浪地形、离散障碍和终点平地。台阶高度为 $0.2$--$0.4\,\mathrm{m}$；离散障碍高度为 $0.15$--$0.45\,\mathrm{m}$。每个回合从前五段之一随机初始化，任务目标始终沿世界坐标 $+y$ 方向。
+The main contributions of this work are:
+\begin{enumerate}
+    \item \textbf{Unified contact-assisted traversal.} We formulate work-equipment-assisted excavator traversal as a unified continuous-control problem and train a single policy to coordinate the chassis, upper structure, boom, stick, and bucket. This formulation enables the bucket to become an intermittent locomotion contact when undercarriage propulsion is insufficient, without a scripted recovery mode or prescribed arm trajectory.
 
-\begin{figure}[t]
-\centering
-\fbox{\begin{minipage}{0.94\columnwidth}\centering
-\textbf{正常行驶} $\rightarrow$ \textbf{轮速--进度失配} $\rightarrow$ \textbf{铲斗部署}\\[2mm]
-$\rightarrow$ \textbf{承力抬升} $\rightarrow$ \textbf{底盘跟进} $\rightarrow$ \textbf{恢复行驶}\\[1mm]
-\todo{替换为同一回合的五阶段仿真截图，并标出铲斗接触点、$g_t$ 与运动方向。}
-\end{minipage}}
-\caption{\method 的任务动机与自主恢复行为。铲臂在正常行驶时保持收纳，仅在持续受阻后形成临时支撑。}
-\label{fig:teaser}
-\end{figure}
+    \item \textbf{Explicit estimation of when assistance is needed.} We introduce the Hysteretic Struggle Estimator (\hse), which accumulates wheel-motion/progress mismatch over time to distinguish persistent obstruction from transient slowdown. It activates assistance feedback only during sustained struggle, thereby discouraging unnecessary work-equipment engagement during normal driving.
 
-\subsection{观测与联合动作}
-策略观测 $\mathbf{o}_t\in\mathbb{R}^{261}$ 包括底盘线/角速度、重力投影、速度指令、航向误差、工作装置关节位置与速度、六个轮速、上一时刻六维动作、三个铲臂关节的力矩代理、铲斗竖直接触力、速度缺额、铲斗相对底盘位置，以及 $17\times13=221$ 个局部高度采样。策略动作
+    \item \textbf{Explicit credit assignment for effective support.} We introduce the Outcome-Coupled Support Reward (\ocsr), which rewards bucket--ground contact only when it produces observable chassis lift or goal-directed motion. It therefore assigns credit to mechanically useful support while rejecting bucket dragging and static bracing.
+\end{enumerate}
+
+\section{PROBLEM FORMULATION}
+
+We formulate contact-assisted traversal as a continuous-control problem in which a single policy coordinates undercarriage propulsion and work-equipment motion. At time $t$, the policy maps a 261-dimensional observation to a six-dimensional action, $\pi(\mathbf{o}_t)=\mathbf{a}_t$. The observation is organized into four semantic blocks:
 \begin{equation}
-\mathbf{a}_t=[\omega_l,\omega_r,\Delta q_{\mathrm{yaw}},
-\Delta q_{\mathrm{boom}},\Delta q_{\mathrm{stick}},\Delta q_{\mathrm{bucket}}]
+\begin{aligned}
+\mathbf{o}_t=\big[&
+\underbrace{\mathbf{o}_t^{\rm body,cmd}}_{12},
+\underbrace{\mathbf{o}_t^{\rm act}}_{20},\\[-1mm]
+&
+\underbrace{\mathbf{o}_t^{\rm int}}_{8},
+\underbrace{\mathbf{o}_t^{\rm terrain}}_{221}
+\big].
+\end{aligned}
+\label{eq:observation}
 \end{equation}
-同时控制左右轮组速度与四个工作装置增量位置目标。物理仿真频率为 120 Hz，动作以 60 Hz 更新。策略使用 PPO\cite{schulman2017ppo} 最大化期望折扣回报。本文不改变 PPO 优化器，而是通过受困感知和结果耦合反馈改变联合行为的可学习性。
+The body-and-command block $\mathbf{o}_t^{\rm body,cmd}$ contains body-frame base linear velocity ($3$), body-frame angular velocity ($3$), gravity projected into the body frame ($3$), commanded forward speed ($1$), and the sine and cosine of the heading error ($2$). The actuation block $\mathbf{o}_t^{\rm act}$ contains position offsets and velocities of the house-yaw, boom, stick, and bucket joints ($4+4$), individual wheel velocities ($6$), and the previous action ($6$). The interaction block $\mathbf{o}_t^{\rm int}$ contains boom, stick, and bucket torque proxies ($3$), vertical bucket contact force ($1$), command-tracking velocity deficit ($1$), and the bucket position relative to the base in the body frame ($3$). Finally, $\mathbf{o}_t^{\rm terrain}$ is a yaw-aligned $17\times13$ local height scan ($221$). Continuous quantities are scaled to comparable ranges before being passed to the policy.
 
-\section{SAGE 方法}
+The policy output is clipped to $\mathbf{a}_t\in[-1,1]^6$ and ordered as
+\begin{equation}
+\mathbf{a}_t=[a_t^l,a_t^r,a_t^{\rm boom},a_t^{\rm stick},
+a_t^{\rm bucket},a_t^{\rm yaw}],
+\label{eq:action}
+\end{equation}
+where $a_t^l$ and $a_t^r$ are scaled by $8.2\,\mathrm{rad/s}$ to set the common wheel-velocity target on each side. For $j\in\{\mathrm{boom},\mathrm{stick},\mathrm{bucket},\mathrm{yaw}\}$, the remaining outputs update the corresponding joint-position target as $q_{t+1}^{j,*}=\clip(q_t^{j,*}+2.5\Delta t\,a_t^j,q_{\min}^j,q_{\max}^j)$, where $\Delta t=1/60$ s is the policy period. Physics is simulated at 120 Hz. We optimize the policy using PPO without algorithmic modification \cite{schulman2017ppo}; the method introduced below changes the training feedback rather than the policy or optimizer.
 
-\begin{figure}[t]
-\centering
-\fbox{\begin{minipage}{0.94\columnwidth}\centering
-速度指令、实际速度、轮速、航向 $\Downarrow$\\
-\textbf{HSE：连续受困门控 $g_t$} $\Downarrow$\\
-\textbf{OCSR：受困 $\times$ 接触 $\times$ 对齐 $\times$ 运动结果} $\Downarrow$\\
-PPO 联合策略 $\pi(\mathbf{a}_t\mid\mathbf{o}_t)$ $\Downarrow$\\
-左右轮组 $+$ 上装回转/动臂/斗杆/铲斗
-\end{minipage}}
-\caption{\method 框架。HSE 决定何时增强工作装置反馈，OCSR 决定何种接触值得奖励。}
-\label{fig:framework}
-\end{figure}
+A standard traversal objective provides weak and potentially conflicting supervision in this joint space: progress is observed only after the policy has deployed, contacted, and loaded the bucket, whereas effort and motion regularizers penalize those preparatory actions immediately. A generic contact bonus is also insufficient because contact is useful only after persistent propulsion failure and only when it produces beneficial chassis motion. The learning feedback must therefore identify both \emph{when} assistance is needed and \emph{whether} contact is effective, motivating the two components introduced next.
+
+\section{METHODOLOGY}
+
+Stuck-Aware Ground Engagement (\method) is a feedback design for learning contact-assisted traversal with a continuous joint chassis--work-equipment policy.
+As shown in Fig.~\ref{fig:framework}, it provides two complementary training signals for unified excavator control.
+A Hysteretic Struggle Estimator (\hse) estimates when chassis propulsion has persistently failed and produces a continuous assistance intensity $g_t$.
+An Outcome-Coupled Support Reward (\ocsr) then evaluates whether bucket contact contributes to traversal and assigns support credit accordingly.
+Both components affect training feedback only and do not gate the deployed policy.
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/Framework.png}
+    \caption{Training and evaluation pipeline for \method. The simulator supplies the 261-dimensional observation to the unified PPO policy, which produces the six-dimensional chassis--work-equipment action in closed loop. The analytical \hse temporal accumulator maps persistent propulsion mismatch to the stuckness intensity $g_t$; \ocsr combines $g_t$ with bucket contact, alignment, lift, and goal-directed motion to form $r_t^{\rm SAGE}$ in \eqref{eq:total-reward}. The same $g_t$ also conditions selected task and regularization terms described in Sec.~III-C. Frozen-policy evaluation uses paired scenarios and no reward-based action gating.}
+    \label{fig:framework}
+\end{figure*}
+During training, $g_t$ conditions \ocsr and selected shaping terms while leaving the policy free to synthesize the recovery motion.
 
 \subsection{Hysteretic Struggle Estimator}
-令 $v_t^c$ 为当前前进指令，$v_t$ 为底盘体坐标前向速度，速度缺额为
+
+\hse converts noisy, instantaneous propulsion mismatch into a smooth estimate of persistent struggle.
+Its design separates three questions: whether forward motion is being requested, whether the chassis is failing to realize that request, and whether the wheels continue to turn without corresponding chassis motion.
+The resulting evidence is accumulated over time so that brief deceleration or turning does not prematurely activate assistance feedback.
+
+Let $v_t^c$ denote commanded forward speed, $v_t$ body-frame forward speed, and $\bar{\omega}_t$ mean absolute wheel speed.
+We first measure the normalized command-tracking deficit:
 \begin{equation}
-d_t=1-\operatorname{clip}\left(\frac{v_t}{\max(v_t^c,0.3)},0,1\right).
+d_t=1-\clip\left(
+\frac{v_t}{\max(v_t^c,\epsilon_v)},\,0,\,1
+\right).
 \label{eq:deficit}
 \end{equation}
-进一步定义低速、严重缺额和轮速失配分数：
-\begin{align}
-s_t^v &= \operatorname{clip}\left((0.45-v_t)/0.45,0,1\right),\\
-s_t^d &= \operatorname{clip}\left((d_t-0.35)/0.65,0,1\right),\\
-s_t^\omega &= \operatorname{clip}\left((\bar\omega_t-2.0)/3.0,0,1\right)
-\mathbb{I}[v_t<0.35].
-\end{align}
-其中 $\bar\omega_t$ 是六个驱动轮绝对角速度的均值。令航向因子 $h_t=0.2+0.8\max(\cos e_t,0)$，瞬时受困分数为
+Here, $\epsilon_v$ is the minimum active-command scale.
+We express low chassis speed, severe tracking deficit, and wheel motion without corresponding progress through three bounded calibration maps:
 \begin{equation}
-r_t=(0.65s_t^d+0.35s_t^\omega)s_t^v h_t\mathbb{I}[v_t^c>0.3].
-\label{eq:rawstruggle}
+\begin{aligned}
+s_t^v &= \psi_{\rm slow}(v_t), &
+s_t^d &= \psi_{\rm deficit}(d_t), &
+s_t^\omega &= \psi_{\rm spin}(\bar{\omega}_t,v_t).
+\end{aligned}
+\label{eq:struggle-cues}
 \end{equation}
-\hse 维护累积状态
+These monotone, piecewise-linear maps encode physical operating ranges rather than learned decision boundaries: $\psi_{\rm slow}$ decreases with chassis speed, $\psi_{\rm deficit}$ increases with tracking error, and $\psi_{\rm spin}$ increases with wheel speed but vanishes outside the low-speed regime.
+Their calibration is reported with the implementation details in Sec.~IV-A.
+With heading error $e_t$, the factor
+$h_t=h_{\min}+(1-h_{\min})\max(\cos e_t,0)$ attenuates false struggle evidence during turning while retaining weak sensitivity.
+The instantaneous evidence is
 \begin{equation}
-z_{t+1}=\begin{cases}z_t+r_t,&r_t>0.12,\\
-\max(z_t-0.5,0),&\text{otherwise}.
+\rho_t=
+\left(w_ds_t^d+w_\omega s_t^\omega\right)s_t^v h_t
+\mathbb{I}[v_t^c>\epsilon_v],
+\qquad w_d+w_\omega=1.
+\label{eq:raw}
+\end{equation}
+Because the cues are bounded and temporally integrated, their calibration only delimits the valid physical operating regime and need not encode terrain-specific cases.
+
+To reject short-lived disturbances, \hse integrates this evidence with asymmetric accumulation and decay:
+\begin{equation}
+z_{t+1}=
+\begin{cases}
+z_t+\rho_t, & \rho_t>\rho_{\min},\\
+\max(z_t-\delta_z,0), & \text{otherwise}.
 \end{cases}
+\label{eq:accumulator}
 \end{equation}
-回合开始的 $0.5\,\mathrm{s}$ 内令 $r_t=0$。控制周期 $\Delta t=1/60\,\mathrm{s}$，激活时长 $T_a=0.3\,\mathrm{s}$，爬升时长 $T_r=0.5\,\mathrm{s}$，最终连续门控为
+The evidence floor $\rho_{\min}$ rejects small residuals, whereas $\delta_z$ clears the accumulator once coherent evidence disappears and thereby creates hysteresis without a binary action switch.
+Evidence is suppressed during the first $t_{\rm reset}$ after reset.
+With activation delay $t_a$, ramp time $t_r$, and control period $\Delta t$, the stuckness intensity is
 \begin{equation}
-g_t=\operatorname{clip}\left(
-\frac{z_t-T_a/\Delta t}{T_r/\Delta t},0,1\right).
+g_t=\clip\left(
+\frac{z_t-t_a/\Delta t}{t_r/\Delta t},\,0,\,1
+\right).
 \label{eq:gate}
 \end{equation}
-短暂减速会快速衰减，持续受阻才会使 $g_t$ 平滑升高。门控只调节辅助反馈，而非直接播放预设动作，策略仍根据地形与接触状态选择具体姿态。
+The delay rejects transient mismatch, while the ramp varies the stuckness-conditioned feedback smoothly.
+Because $g_t$ modulates learning feedback rather than actions, the policy remains free to choose whether and how to deploy the work equipment.
 
 \subsection{Outcome-Coupled Support Reward}
-令 $F^b_{z,t}$ 为铲斗受到的竖直地面反力，连续接触强度为
-\begin{equation}c_t=1-\exp(-F^b_{z,t}/1500).\end{equation}
-令 $v_t^+$ 为目标方向正速度，$v_{z,t}^+$ 为底盘向上速度，$a_t^h=\max(\cos e_t,0)$ 为底盘航向对齐，$a_t^u=\exp(-|e_t^u|/0.5)$ 为上装正向对齐。\ocsr 包括
-\begin{align}
-r_t^{\mathrm{sup}} &=g_t c_t a_t^h a_t^u
-\operatorname{clip}[5(v_t^++1.5v_{z,t}^+),0,1],\\
-r_t^{\mathrm{lift}} &=g_t c_t a_t^h a_t^u v_{z,t}^+,\\
-r_t^{\mathrm{fwd}} &=g_t c_t a_t^h a_t^u v_t^+.
-\label{eq:ocsr}
-\end{align}
-式~\eqref{eq:ocsr} 要求受困、接触、对齐和物理结果同时成立。铲斗刚触地但尚未产生运动时不会得到负反馈，从而允许策略探索接触；若持续压地却没有抬升或推进，则无法抵消工作装置能耗惩罚，策略会倾向于重新部署。
 
-\subsection{任务奖励与行为约束}
-总奖励写为
+\ocsr addresses the complementary credit-assignment problem: contact alone does not reveal whether the work equipment helped the excavator traverse an obstacle.
+It therefore makes contact an eligibility condition and assigns positive credit only to the goal-directed chassis motion that occurs under that contact.
+This coupling distinguishes productive lifting or pushing from static bracing and bucket dragging.
+
+Let $F_{z,t}^b$ be the upward bucket--ground contact force.
+Using the force scale $F_0$, we map it to the bounded contact strength
 \begin{equation}
-r_t=r_t^{\mathrm{task}}+2r_t^{\mathrm{sup}}+4r_t^{\mathrm{lift}}
-+6r_t^{\mathrm{fwd}}+r_t^{\mathrm{reg}},
+c_t=1-\exp\left(-F_{z,t}^b/F_0\right).
+\label{eq:contact-strength}
 \end{equation}
-其中 $r_t^{\mathrm{task}}$ 包括目标方向进度、航向和终点奖励；$r_t^{\mathrm{reg}}$ 按功能包含倒车、侧滑、横滚、剧烈角运动、动作变化、工作装置能耗、非受困拖斗、机械臂向后、悬空摆动以及抬升时偏航等约束。这些正则项用于排除策略漏洞，不作为独立算法贡献。
+We retain only motion consistent with traversal assistance:
+\begin{equation}
+\begin{aligned}
+v_t^+ &= \clip(v_t^{\rm goal},0,v_{\max}),&
+v_{z,t}^+ &= \clip(v_{z,t},0,v_{z,\max}),\\
+a_t^h &= \max(\cos e_t,0),&
+a_t^u &= \exp(-|e_t^u|/e_0^u).
+\end{aligned}
+\label{eq:outcome-factors}
+\end{equation}
+where $v_t^{\rm goal}$ is velocity toward the goal, $v_{z,t}$ is vertical base velocity, and $e_t^u$ is the upper-structure heading error.
+The common eligibility weight
+\begin{equation}
+w_t=g_t c_t a_t^h a_t^u
+\label{eq:eligibility}
+\end{equation}
+requires persistent obstruction, bucket contact, and task-aligned robot configuration.
+\ocsr then evaluates the motion produced under this eligible contact:
+\begin{equation}
+\begin{aligned}
+r_t^{\rm sup}
+&=w_t\clip\left(\kappa(v_t^++\beta_zv_{z,t}^+),0,1\right),\\
+r_t^{\rm lift}
+&=w_t v_{z,t}^+,\\
+r_t^{\rm fwd}
+&=w_t v_t^+.
+\end{aligned}
+\label{eq:ocsr}
+\end{equation}
+The support term provides bounded credit once contact produces either lift or forward motion, while the lift and forward terms preserve the magnitude and direction of that outcome.
+Static bracing or dragging may produce large contact forces and hence large $c_t$, but receives little or no assistance credit unless the contact produces the desired chassis motion.
+
+\subsection{Unified Training Objective}
+
+The total objective separates the outcome-coupled support feedback from the remaining traversal objective:
+\begin{equation}
+\begin{aligned}
+r_t & = r_t^{\rm task}(g_t)+r_t^{\rm SAGE}+r_t^{\rm reg}(g_t),\\
+r_t^{\rm SAGE} & =
+\lambda_{\rm sup}r_t^{\rm sup}
++\lambda_{\rm lift}r_t^{\rm lift}
++\lambda_{\rm fwd}r_t^{\rm fwd}.
+\end{aligned}
+\label{eq:total-reward}
+\end{equation}
+Here, $r_t^{\rm task}(g_t)$ combines terminal completion, clipped goal-directed progress, and heading alignment.
+Positive progress is rewarded independently of $g_t$, while the cost of temporary backward motion is attenuated as $g_t$ increases to permit recovery repositioning.
+
+The term $r_t^{\rm reg}(g_t)$ collects chassis-motion penalties (backward motion, lateral slip, roll, and excessive angular velocity), action-rate and work-equipment-effort penalties, upper-structure posture shaping, bucket-dragging and unsupported-motion penalties, and lift-spin and progress-deficit penalties.
+During struggle, $g_t$ relaxes dragging and forward-posture shaping while activating the recovery-related lift-spin and progress-deficit terms.
+
+Thus, \hse determines when assistance-related feedback should matter, whereas \ocsr assigns positive support credit only when persistent obstruction, bucket contact, alignment, and useful chassis motion coincide.
+Neither component changes the policy architecture or gates its actions at deployment.
+
+\section{EXPERIMENTS}
+
+\subsection{Experimental Setup}
+
+\noindent\textbf{Simulator and course.}
+Experiments use Isaac Sim/Isaac Lab with PhysX.
+The platform is a six-wheel excavator with three actuated wheels per side beneath a passive track mesh and four joints for house yaw, boom, stick, and bucket motion.
+The $120\times50$ m course comprises six consecutive 20-m sections: flat start, random rough ground, pyramid stairs, wave terrain, discrete obstacles, and flat finish.
+Stairs are $0.2$--$0.4$ m high, while discrete obstacles are $0.15$--$0.45$ m high and $4$--$6$ m wide.
+Episodes begin from randomized lateral and longitudinal positions within the initial flat section, with randomized initial yaw and forward-speed command.
+
+Fig.~\ref{fig:course} shows the continuous course.
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.72\textwidth,trim=0 160 0 27,clip]{figures/terrain.png}
+    \caption{Continuous simulation course used for training and evaluation. The successive sections contain random rough ground, pyramid stairs, wave terrain, and discrete obstacles between flat start and finish regions. Red points denote samples of the local height scan.}
+    \label{fig:course}
+\end{figure*}
+
+\noindent\textbf{Policy training.}
+All policies use PPO with 1024 parallel environments and 1500 iterations.
+Each budget-matched run collects 48 steps per environment per iteration, or approximately 73.7 million transitions.
+The actor and critic are ELU multilayer perceptrons with hidden dimensions $[256,128,64]$.
+
+\noindent\textbf{Compared methods.}
+We compare:
+\begin{itemize}
+    \item \textbf{Chassis-only PPO}: two wheel-group actions with the work equipment fixed at its default pose;
+    \item \textbf{Always-on Joint PPO}: the same six-dimensional action space and assistance feedback as \method, but with $g_t=1$;
+    \item \textbf{\method}: the joint policy trained with \hse and \ocsr as defined in Sec.~III.
+\end{itemize}
+The budget-matched Always-on Joint is the primary gating ablation and differs from \method only in replacing the measured $g_t$ with one.
+It therefore isolates the temporal role of \hse while holding \ocsr fixed; outcome coupling is assessed descriptively through the outcome-associated contact metric and the observed support sequence.
+All budget-matched methods share the robot, observations, terrain and reset distributions, network, PPO settings, horizon, and training budget.
+We also report Always-on Joint$^*$, a secondary strengthened reference with 96-step rollouts, observation normalization, tuned PPO settings, and 147.5 million transitions.
+
+\noindent\textbf{Feedback parameters.}
+Table~\ref{tab:feedback-hyper} lists the fixed \method parameters, chosen from the relevant command, wheel-speed, control-period, and contact-force scales before evaluation.
 
 \begin{table}[t]
-\caption{主要奖励项及权重}\label{tab:reward}\centering\footnotesize
-\begin{tabular}{lcl}\toprule
-功能 & 权重 & 目的\\\midrule
-目标方向进度 & $6.0$ & 将轮速转化为任务位移\\
-支撑/抬升/推进 & $2/4/6$ & 形成有效承力接触\\
-航向对齐 & $1.5$ & 保持目标方向\\
-非受困拖斗 & $1.5$ & 正常行驶时收纳铲斗\\
-横滚与剧烈运动 & $2.0/0.5$ & 抑制倾覆和弹跳\\
-工作装置能耗/动作变化 & $0.05/0.2$ & 平滑、避免无效摆臂\\
-受困进度缺额 & $3.0$ & 避免持续停在障碍前\\\bottomrule
-\end{tabular}
+\caption{Implementation details for SAGE feedback}
+\label{tab:feedback-hyper}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\columnwidth}{@{}L{0.16\columnwidth}XL{0.27\columnwidth}@{}}
+\toprule
+Parameter & Description & Value\\
+\midrule
+$\epsilon_v$ & Active-command floor & $0.30\,\mathrm{m/s}$\\
+$\psi_{\rm slow}$ & Chassis-speed fade range & $[0,0.45]\,\mathrm{m/s}$\\
+$\psi_{\rm deficit}$ & Deficit ramp range & $[0.35,1]$\\
+$\psi_{\rm spin}$ & Wheel-speed ramp; valid chassis speed & $[2,5]\,\mathrm{rad/s}$; $v_t<0.35\,\mathrm{m/s}$\\
+$w_d,w_\omega$ & Deficit and wheel-motion weights & $0.65,\ 0.35$\\
+$h_{\min}$ & Minimum heading retention & $0.20$\\
+$\rho_{\min}$ & Evidence floor & $0.12$\\
+$\delta_z$ & Accumulator decay per policy step & $0.50$\\
+$t_{\rm reset}$ & Reset-suppression duration & $0.50\,\mathrm{s}$\\
+$t_a$ & Activation delay & $0.30\,\mathrm{s}$\\
+$t_r$ & Gate ramp duration & $0.50\,\mathrm{s}$\\
+$F_0$ & Contact-force normalization scale & $1500\,\mathrm{N}$\\
+$v_{\max}$ & Forward-speed clipping limit & $2.0\,\mathrm{m/s}$\\
+$v_{z,\max}$ & Vertical-speed clipping limit & $2.0\,\mathrm{m/s}$\\
+$e_0^u$ & Upper-structure heading-error scale & $0.50\,\mathrm{rad}$\\
+$\kappa$ & Support-term saturation gain & $5.0\,\mathrm{s/m}$\\
+$\beta_z$ & Vertical-motion weight & $1.5$\\
+$\lambda_{\rm sup}$ & Support-reward weight & $2$\\
+$\lambda_{\rm lift}$ & Lift-reward weight & $4$\\
+$\lambda_{\rm fwd}$ & Forward-reward weight & $6$\\
+\bottomrule
+\end{tabularx}
 \end{table}
 
-\section{实验}
+Each cue interval specifies a clipped linear ramp in the direction defined in Sec.~III-A; $\psi_{\rm spin}$ is additionally suppressed outside its stated chassis-speed range.
 
-\subsection{实验设置}
-实验基于 Isaac Sim/Isaac Lab 与 PhysX。每次训练使用 1024 个并行环境、每环境每次迭代采样 48 步，共训练 1500 次迭代。Actor 和 Critic 均采用 $[256,128,64]$ 的 ELU 多层感知机。PPO 使用学习率 $3\times10^{-4}$、折扣因子 $0.99$、GAE 系数 $0.95$ 和裁剪系数 $0.2$。
+\subsection{Evaluation Protocol and Metrics}
 
-三种方法共享机器人、地形生成器、重置分布、261 维观测、episode 时长、网络、PPO 超参数和训练预算。Chassis-only PPO 仅输出左右轮组动作，工作装置保持默认位置；Ungated Joint PPO 输出全部六维动作，但辅助项始终使用 $g_t=1$；SAGE 输出全部六维动作并使用 \hse 测得的连续 $g_t$。
+\noindent\textbf{Frozen-policy evaluation.}
+We evaluate each iteration-1499 checkpoint with deterministic mean actions on four fixed 100-scene batches: one reference and three held-out.
+Reference and Held-out A--C are independently sampled using evaluation-randomization identifiers 42, 100, 200, and 300, respectively.
+Each evaluation randomization generates one realization of the six-section course and 100 reproducible combinations of initial position, yaw, and velocity command.
+Every method is evaluated on the same course and initial-condition combination at each corresponding scene index.
+All four batches use identical course composition and randomization ranges; they differ only in the sampled course geometry and initial conditions, not in prescribed terrain type or difficulty.
+For each method, the frozen checkpoint remains unchanged across batches, and aggregate results weight the four batch means equally.
+After a 1 s settling interval, each trial runs for at most 130 s.
+The frozen \method actor maps observations directly to actions; neither \hse nor reward terms affect deployment.
 
-冻结第 1499 次迭代 checkpoint 后采用确定性均值动作评测。训练种子固定为 42，测试种子为 42、100、200 和 300。每个测试种子使用相同地形、初始位置、初始航向和速度指令，记录每个并行环境的首个完整回合。所有跨方法统计只使用三种方法共有的 100 个场景；这也避免了 Ungated Joint 在 test seed 200 的原始文件包含额外 100 个场景所造成的样本量差异。成功定义为到达终点；仿真非有限状态、初始落地异常或有限地形边缘失效保留审计记录，并按统一协议从“有效回合成功率”分母排除。本文同时报告不做任何排除的全回合成功率。
+\noindent\textbf{Outcome definitions.}
+A trial succeeds when the base reaches the terminal flat; otherwise, it ends by sustained tilt or timeout.
+A trial is invalid only if evaluation is precluded by landing instability, a non-finite simulator state, or departure from the finite support domain.
+Invalid trials are reported separately and excluded from the evaluable completion denominator; tilt failures and timeouts remain in it.
+Evaluable completion is
+\begin{equation}
+C=\frac{N_{\rm success}}
+{N_{\rm total}-N_{\rm invalid}}.
+\label{eq:completion-rate}
+\end{equation}
+All-trial completion, $N_{\rm success}/N_{\rm total}$, uses no exclusions.
 
-\subsection{总体通行性能}
-表~\ref{tab:main} 给出四个测试种子的平均结果。\method 是唯一能够完成连续赛道的方法，有效回合成功率均值为 $67.5\%$，全回合成功率为 $53.5\%$。其平均最大通行距离为 $81.91\,\mathrm{m}$，约为 Chassis-only 的 14.8 倍、Ungated Joint 的 9.5 倍。结果说明，单纯开放联合动作空间和辅助奖励并不足以产生工作装置辅助通行；持续受困门控改变了有效接触序列的可学习性。
+\noindent\textbf{Traversal and stability metrics.}
+For base world-$y$ position $y_t$, sampled at 60 Hz after settling, maximum forward progress from $y_0$ is
+\begin{equation}
+D_{\max}=\max(0,\max_{0\leq t\leq T}y_t-y_0).
+\label{eq:max-progress}
+\end{equation}
+Stability is measured by base-roll RMS, $\sqrt{T^{-1}\sum_t\phi_t^2}$, in degrees.
+Unconditional reach of terrain stage $k$ is
+\begin{equation}
+R_k=\frac{N_{\rm passed}(k)}{N_{\rm evaluable}},
+\label{eq:stage-reach}
+\end{equation}
+where $N_{\rm passed}(k)$ includes all evaluable trials that cross the stage boundary; trials terminating earlier remain in the denominator.
+Progress, roll, and reach use the same evaluable set.
+
+\noindent\textbf{Mechanism diagnostics.}
+We compute contact and recovery diagnostics at 60 Hz over evaluable post-settling samples.
+For all methods, $g_t$ is the \hse intensity; for Always-on Joint$^*$, it is logged but does not modulate reward.
+A bucket contact is present when $F_{z,t}^b\geq50$ N.
+The \emph{off-struggle contact rate} is the contact fraction at $g_t<0.5$; the \emph{outcome-associated contact rate} is the fraction of contacts at $g_t\geq0.5$ with goal-directed or upward speed above $0.05$ m/s.
+A struggle event begins at $g_t\geq0.5$ and is recovered when $g_t<0.1$ with goal-directed speed above $0.1$ m/s; termination beforehand is unrecovered.
+These thresholds affect diagnostics only.
+
+\subsection{Overall Traversal Performance}
+
+The primary budget-matched Always-on Joint ablation obtains $0\%$ completion, versus $67.5\%$ for \method, supporting state-dependent assistance feedback.
+Against the strengthened Always-on Joint$^*$ reference, \method retains higher completion ($67.5\%$ vs. $10.5\%$) and progress ($81.91$ m vs. $51.37$ m); Chassis-only completes no trials (Table~\ref{tab:main}, Fig.~\ref{fig:quantitative}(a)--(b)).
+Its lower invalid rate also yields $53.5\%$ all-trial completion, compared with $3.3\%$ for Always-on Joint$^*$.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/quantitative_results.pdf}
+    \caption{Results over four matched evaluation batches. (a) Evaluable-trial completion rate $C$ from \eqref{eq:completion-rate}. (b) Mean maximum forward progress over evaluable trials; error bars in (a)--(b) show the descriptive standard deviation across batches. (c) Unconditional stage-boundary reach over evaluable trials. Always-on Joint$^*$ is the secondary strengthened reference trained with 147.5 million transitions; the primary budget-matched ablation uses 73.7 million transitions and obtains $0\%$ completion.}
+    \label{fig:quantitative}
+\end{figure*}
 
 \begin{table}[t]
-\caption{四个测试种子上的平均通行性能}\label{tab:main}\centering\footnotesize
-\begin{tabular}{lrrrr}\toprule
-方法 & 有效成功率 & 全回合成功率 & 距离/m & Roll RMS/$^\circ$\\\midrule
-Chassis-only & $0.0$ & $0.0$ & $5.54$ & $0.08$\\
-Ungated Joint & $0.0$ & $0.0$ & $8.59$ & $0.33$\\
-\textbf{SAGE} & $\mathbf{67.5}$ & $\mathbf{53.5}$ & $\mathbf{81.91}$ & $4.23$\\\bottomrule
-\end{tabular}
+\caption{Batch-equal mean performance over four matched evaluation batches}
+\label{tab:main}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabularx}{\columnwidth}{@{}L{0.25\columnwidth}YYYYY@{}}
+\toprule
+Method & Eval. comp. & All-trial comp. & Invalid & Progress & Roll RMS\\
+ & (\%) & (\%) & (\%) & (m) & (deg)\\
+\midrule
+Chassis-only & 0.0 & 0.0 & 29.0 & 5.54 & 0.08\\
+Always-on Joint$^*$ & 10.5 & 3.3 & 70.8 & 51.37 & 3.43\\
+\textbf{\method} & \textbf{67.5} & \textbf{53.5} & 20.5 & \textbf{81.91} & 4.23\\
+\bottomrule
+\end{tabularx}
+\parbox{\columnwidth}{\vspace{1pt}\scriptsize Eval. comp. excludes the invalid evaluation trials defined in Sec.~IV-B; All-trial comp. makes no exclusions. $^*$ Secondary strengthened reference trained with 147.5 million transitions; the primary budget-matched ablation obtains $0\%$ completion.}
 \end{table}
 
-较高的 Roll RMS 不应被解释为稳定性提升。两种基线很快停在早期地形，车体几乎保持静止；\method 会主动压地、抬升并跨越障碍，因此姿态活动更大。四组测试中其策略倾覆失败率为 $3.9\%$--$7.4\%$。这揭示了当前方法的明确权衡：它以更积极的承力动作换取此前不可达到的通行能力，进一步降低横滚仍是后续工作。
+The larger roll RMS of \method ($4.23^\circ$) reflects its active lifting and support maneuvers, whereas the baselines stop early and remain nearly stationary.
+
+\subsection{Robustness Across Terrains and Test Batches}
+
+Across successive terrain stages, \method reaches $99.3\%$, $91.2\%$, $88.2\%$, and $67.5\%$, versus $82.7\%$, $38.3\%$, $29.2\%$, and $10.5\%$ for Always-on Joint$^*$ (Fig.~\ref{fig:quantitative}(c)); Chassis-only does not pass the first challenging section.
+The largest drop occurs at the final discrete obstacles, the main remaining bottleneck.
+Across the three held-out batches, \method maintains over $62\%$ completion and $80$ m mean progress (Table~\ref{tab:batches}), showing that the gain is not confined to the reference scenes.
 
 \begin{table}[t]
-\caption{SAGE 在不同测试种子上的结果（每组 100 回合）}\label{tab:seeds}\centering\footnotesize
-\begin{tabular}{crrrrr}\toprule
-Test & 有效成功 & 全回合成功 & Timeout & Tilt & 距离/m\\\midrule
-42  & $76.62$ & $59.0$ & $19.48$ & $3.90$ & $83.47$\\
-100 & $67.57$ & $50.0$ & $28.38$ & $4.05$ & $82.72$\\
-200 & $62.96$ & $51.0$ & $29.63$ & $7.41$ & $81.07$\\
-300 & $62.79$ & $54.0$ & $32.56$ & $4.65$ & $80.37$\\\bottomrule
-\end{tabular}
+\caption{Evaluable-trial \method performance by evaluation batch}
+\label{tab:batches}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabularx}{\columnwidth}{@{}L{0.24\columnwidth}YYYYY@{}}
+\toprule
+Batch & Eval. & Comp. & Timeout & Tilt & Max. forward\\
+ & $N$ & (\%) & (\%) & (\%) & progress (m)\\
+\midrule
+Reference & 77 & 76.62 & 19.48 & 3.90 & 83.47\\
+Held-out A & 74 & 67.57 & 28.38 & 4.05 & 82.72\\
+Held-out B & 81 & 62.96 & 29.63 & 7.41 & 81.07\\
+Held-out C & 86 & 62.79 & 32.56 & 4.65 & 80.37\\
+\bottomrule
+\end{tabularx}
 \end{table}
 
-\subsection{逐地形表现}
-以未见测试种子 100 为例，\method 对随机粗糙地形的通过率为 $98.6\%$，金字塔台阶为 $91.9\%$，波浪地形为 $90.5\%$，离散障碍为 $67.6\%$。离散障碍既要求选择合适接触点，也要求在有限 episode 内完成多次部署，是主要性能瓶颈。\todo{加入四个测试种子的逐段通过率分组柱状图。}
+\subsection{Analysis of Learned Support Behavior}
 
-\subsection{受困恢复与接触机制}
-我们使用三个诊断量分析行为机制。非受困接触率是在 $g_t<0.5$ 时铲斗接触的时间比例；有效接触率是在受困接触中进一步产生 $>0.05\,\mathrm{m/s}$ 前进或抬升的比例；受困恢复率统计受困事件之后是否重新达到 $g_t<0.1$ 且前进速度 $>0.1\,\mathrm{m/s}$。
+Table~\ref{tab:mechanism} reports per-trial contact and recovery diagnostics defined in Sec.~IV-B.
 
 \begin{table}[t]
-\caption{SAGE 的接触与恢复机制（\%）}\label{tab:mechanism}\centering\footnotesize
-\begin{tabular}{crrr}\toprule
-Test seed & 非受困接触 & 有效接触 & 受困恢复\\\midrule
-42  & $28.93$ & $40.84$ & $85.04$\\
-100 & $29.00$ & $43.13$ & $83.45$\\
-200 & $29.19$ & $42.94$ & $79.32$\\
-300 & $29.43$ & $41.31$ & $83.56$\\\bottomrule
-\end{tabular}
+\caption{\method contact and recovery diagnostics}
+\label{tab:mechanism}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabularx}{\columnwidth}{@{}L{0.27\columnwidth}YYY@{}}
+\toprule
+Batch & Off-struggle & Outcome-associated & Event\\
+ & contact (\%) & contact (\%) & recovery (\%)\\
+\midrule
+Reference & 28.93 & 40.84 & 85.04\\
+Held-out A & 29.00 & 43.13 & 83.45\\
+Held-out B & 29.19 & 42.94 & 79.32\\
+Held-out C & 29.43 & 41.31 & 83.56\\
+\bottomrule
+\end{tabularx}
 \end{table}
 
-Ungated Joint 在四组测试中几乎没有建立铲斗接触，其受困恢复率仅约 $0.5\%$--$1.6\%$。这说明“奖励门始终打开”并不会自动使策略学会承力支撑：在拖地、能耗和动作变化约束共同存在时，无门控策略收敛到了回避工作装置的局部最优。相比之下，\hse 在真正受阻时集中放大 \ocsr，使探索到的接触能够获得足够清晰的结果反馈。Chassis-only 虽可能因短暂速度恢复而在诊断器中出现恢复事件，但没有工作装置接触且无法完成赛道，因此该数值不代表主动受困恢复能力。
+For \method, $40.8$--$43.1\%$ of contacts coincide with useful chassis motion, and $79.3$--$85.0\%$ of struggle events recover.
+Always-on Joint$^*$ has more off-struggle contact, but fewer outcome-associated contacts and lower recovery, indicating that \method learns more selective support rather than merely more contact.
 
-\subsection{定性行为与操作平滑性}
-\method 的典型回合包含五个连续阶段：正常路段中铲臂保持前向收纳；轮速与前进速度持续失配后 $g_t$ 上升；策略将铲斗部署到障碍前方；铲斗接触产生竖直反力并抬升底盘；左右轮组继续推进，在越过障碍后 $g_t$ 衰减并收回工作装置。该行为不是规则式状态机，而是由一个策略在连续动作空间中产生。
+Fig.~\ref{fig:rollouts} shows the learned sequence across all four challenging terrains: the work equipment remains generally elevated during nominal travel, then deploys and loads after persistent mismatch while wheel propulsion continues.
+After the chassis advances, the policy unloads or retracts the equipment without a prescribed switch or arm trajectory.
+Together, the gating ablation and mechanism diagnostics show the benefit of \hse-based temporal selectivity and behavior consistent with \ocsr's outcome-coupled credit assignment.
 
-增量位置目标、60 Hz 更新和动作变化惩罚使相邻关节命令连续，避免随机摆臂。与人工驾驶通常采用的“停车—摆臂—支撑—再行驶”分步流程相比，策略能够在底盘推进期间持续微调多个关节。不过，本文没有开展正式的人类遥操作实验，因此仅将这种平滑协同作为观察到的行为特征和潜在操作优势，而不声称统计意义上优于人类。
+\begin{figure*}[!t]
+    \centering
+    \setlength{\tabcolsep}{1pt}
+    \begin{tabular}{@{}cccc@{}}
+        \footnotesize Frame 1 & \footnotesize Frame 3 & \footnotesize Frame 5 & \footnotesize Frame 8 \\[1pt]
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/cucao1.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/cucao3.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/cucao5.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/cucao8.png} \\
+        \multicolumn{4}{c}{\footnotesize (a) Random rough terrain} \\[1pt]
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/stair1.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/stair3.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/stair5.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/stair8.png} \\
+        \multicolumn{4}{c}{\footnotesize (b) Pyramid stairs} \\[1pt]
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/qifu1.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/qifu3.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/qifu5.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/qifu8.png} \\
+        \multicolumn{4}{c}{\footnotesize (c) Wave terrain} \\[1pt]
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/random1.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/random3.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/random5.png} &
+        \includegraphics[width=0.242\textwidth,trim=0 0 0 55,clip]{figures/random8.png} \\
+        \multicolumn{4}{c}{\footnotesize (d) Discrete random obstacles}
+    \end{tabular}
+    \caption{Representative \method sequences on the four challenging terrains, progressing left to right. The policy coordinates wheel propulsion with bucket placement and loading, advances the chassis, and then unloads or retracts the work equipment. Red and cyan arrows show the goal direction and robot heading.}
+    \label{fig:rollouts}
+\end{figure*}
 
-\section{讨论与局限性}
-实验支持两个主要结论。第一，联合动作空间本身不是充分条件；Ungated Joint 拥有与 \method 相同的动作、观测和 \ocsr 结构，却未能形成有效接触。第二，工作装置辅助的关键不是最大化接触时间，而是让接触与持续受困及可测运动结果对齐。\hse 和 \ocsr 分别提供了介入时机与接触质量的归纳偏置。
+\section{CONCLUSION}
 
-当前工作仍有四项限制。首先，结果来自仿真，真实液压系统存在时延、阀死区、柔顺性和土壤变形；需要进行动力学随机化和真实机验证。其次，本文以受困恢复率和目标方向进度表征履带恢复，并未测量燃料、液压功率或单位距离能耗，因此不宣称能源效率提升。第三，尚未纳入正式规则式辅助控制和人类遥操作基线；前者需要针对不同障碍设计公平的触发与动作模板，后者需要统一视野、训练时间和安全约束。最后，主动抬升带来高于静止基线的横滚 RMS，未来可加入风险约束或接触稳定性估计，在维持通过率的同时降低姿态波动。
+We introduced \method, a reinforcement learning framework for joint control that enables an excavator to repurpose its work equipment when ordinary chassis propulsion becomes ineffective.
+\hse identifies sustained wheel-motion/progress mismatch and activates assistance feedback with temporal hysteresis.
+\ocsr rewards bucket contact only when it coincides with measurable lift or goal-directed motion.
+Across four matched evaluation batches, \method achieves $67.5\%$ evaluable-trial completion and consistently outperforms chassis-only and always-on joint control in course completion and forward progress.
+The contact diagnostics and qualitative rollouts further show that the unified policy learns to deploy and load the bucket after persistent obstruction and return to nominal driving once motion resumes, without a prescribed recovery sequence.
 
-\section{结论}
-本文提出 \method，使挖掘机能够根据持续受困程度按需复用铲臂辅助通行。\hse 从轮速—前进速度失配中产生带时间迟滞的连续门控，\ocsr 则要求铲斗接触产生实际抬升或目标方向运动。二者使单一 PPO 策略形成从受困检测到支撑恢复的完整行为链。在连续异构地形上，\method 显著提升通行距离并成为唯一完成赛道的学习方法。该结果表明，工程机械原有作业机构不仅可用于材料操作，也可在底盘能力边界处临时转化为按需承力的 locomotion 机构。
+The present study focuses on rigid-body simulation; real-world excavators additionally involve hydraulic actuation, compliant contacts, and deformable terrain that are beyond the current scope.
+Future work will incorporate these system-level effects and validate the learned assistance behavior on physical hydraulic excavators.
 
-\section*{ACKNOWLEDGMENT}
-\todo{补充资助机构、项目编号、设备与协作者致谢。}
-
+% Final safeguard: no unresolved body float may enter the bibliography.
+\FloatBarrier
 \bibliographystyle{IEEEtranBST/IEEEtran}
 \bibliography{references}
-\CJKend
+
 \end{document}

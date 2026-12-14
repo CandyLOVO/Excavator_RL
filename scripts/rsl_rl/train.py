@@ -130,8 +130,9 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     method = getattr(env_cfg, "method", args_cli.method or args_cli.task)
     if args_cli.method is not None and method != args_cli.method:
         raise ValueError(f"Task configuration method {method!r} does not match --method {args_cli.method!r}.")
-    # Separate paper methods while retaining the exact same PPO configuration.
-    agent_cfg.experiment_name = f"icra_{method}"
+    # Keep opt-in tuned runs separate from the matched paper ablation logs.
+    tuning_profile = "ungated_stable_v1" if args_cli.agent == "rsl_rl_tuned_cfg_entry_point" else None
+    agent_cfg.experiment_name = f"icra_{method}_tuned" if tuning_profile else f"icra_{method}"
 
     # set the environment seed
     # note: certain randomizations occur in the environment initialization so we set the seed here
@@ -248,6 +249,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         "action_history_dim": 6,
         "episode_length_s": env_cfg.episode_length_s,
         "reward_gate_mode": env_cfg.reward_gate_mode,
+        "tuning_profile": tuning_profile,
         "baseline_commit": BASELINE_COMMIT,
         "git_commit": commit,
         "git_branch": git_output("branch", "--show-current"),

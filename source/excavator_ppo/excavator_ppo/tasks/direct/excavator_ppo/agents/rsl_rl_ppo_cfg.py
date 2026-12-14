@@ -37,3 +37,40 @@ class PPORunnerCfg(RslRlOnPolicyRunnerCfg):
         desired_kl=0.01,
         max_grad_norm=1.0,
     )
+
+
+@configclass
+class UngatedJointPPORunnerCfg(PPORunnerCfg):
+    """Stable PPO settings for the harder always-on six-action baseline.
+
+    The original adaptive-KL run raised the effective learning rate from
+    3e-4 to 1e-2 and its action standard deviation grew from 1.0 to 4.62.
+    Since actions are clipped to [-1, 1], that regime destroys useful
+    fine-grained arm exploration.  A longer rollout also lets GAE observe a
+    complete deploy-contact-load sequence instead of only its early cost.
+    """
+
+    num_steps_per_env = 96
+    policy = RslRlPpoActorCriticCfg(
+        init_noise_std=0.7,
+        actor_obs_normalization=True,
+        critic_obs_normalization=True,
+        actor_hidden_dims=[256, 128, 64],
+        critic_hidden_dims=[256, 128, 64],
+        activation="elu",
+    )
+    algorithm = RslRlPpoAlgorithmCfg(
+        value_loss_coef=1.0,
+        use_clipped_value_loss=True,
+        clip_param=0.2,
+        entropy_coef=0.001,
+        num_learning_epochs=5,
+        num_mini_batches=8,
+        learning_rate=2.0e-4,
+        schedule="fixed",
+        gamma=0.995,
+        lam=0.95,
+        desired_kl=0.01,
+        max_grad_norm=0.5,
+        normalize_advantage_per_mini_batch=True,
+    )

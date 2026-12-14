@@ -84,6 +84,32 @@ args_cli, hydra_args = parser.parse_known_args()
 resolve_task(parser, args_cli)
 if args_cli.checkpoint is None:
     parser.error("--checkpoint is required")
+
+
+def _infer_agent_entry_point(checkpoint: str, requested_agent: str) -> str:
+    """Select the PPO architecture recorded beside a local checkpoint.
+
+    A tuned Always-on policy includes running-statistic modules for observation
+    normalization.  Loading it with the paper-default actor-critic therefore
+    fails strictly before evaluation begins.  The manifest is written by the
+    training script, so it is the authoritative compatibility record.
+    """
+
+    if requested_agent != "rsl_rl_cfg_entry_point":
+        return requested_agent
+    try:
+        manifest_path = Path(checkpoint).expanduser().resolve().parent / "params" / "run_manifest.json"
+        with open(manifest_path, encoding="utf-8") as file:
+            manifest = json.load(file)
+    except (OSError, json.JSONDecodeError):
+        return requested_agent
+    if manifest.get("tuning_profile") == "ungated_stable_v1":
+        print("[INFO] Detected ungated_stable_v1 checkpoint; using its tuned PPO configuration.")
+        return "rsl_rl_tuned_cfg_entry_point"
+    return requested_agent
+
+
+args_cli.agent = _infer_agent_entry_point(args_cli.checkpoint, args_cli.agent)
 if args_cli.episodes <= 0:
     parser.error("--episodes must be positive")
 if args_cli.num_envs is None:
